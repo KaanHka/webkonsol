@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# ttyd'yi webkonsol ayarlarıyla başlatır; systemd servisi ve e2e testi aynı seçenekleri kullanır.
+# Kullanım: ttyd-baslat <unix-soket-yolu> <kök-yol>
+# Soket yalnız root'un erişebildiği dizinde durur: makinedeki başka bir servis ttyd'ye ulaşamaz.
+set -euo pipefail
+soket="$1"
+kok="$2"
+dizin="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rm -f "$soket"
+exec /usr/bin/ttyd -i "$soket" -b "$kok/t" -W -a -O \
+  -t titleFixed=Webkonsol -t fontSize=14 -t disableLeaveAlert=true -t disableResizeOverlay=true \
+  -t 'fontFamily=ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' \
+  -t 'theme={"background":"#0f1115","foreground":"#e7e9ec","cursor":"#e7e9ec","cursorAccent":"#0f1115","selectionBackground":"#3a4252"}' \
+  "$dizin/screen-baglan"

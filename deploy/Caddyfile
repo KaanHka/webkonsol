@@ -1,0 +1,26 @@
+# /etc/caddy/Caddyfile — webkonsol (kaynak: deploy/Caddyfile, "kur.sh --caddy" yazar)
+{
+	# 80 portu duvarda kapalı: Caddy 80'e hiç bağlanmaz, sertifikayı 443 üzerinden
+	# (TLS-ALPN) alır. Yönetim API'si kapalı: yerel bir servis Caddy ayarını değiştiremesin.
+	auto_https disable_redirects
+	admin off
+}
+
+__ALAN__ {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	@konsol path __KOK__ __KOK__/*
+	handle @konsol {
+		reverse_proxy 127.0.0.1:7682 {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	handle {
+		header X-Robots-Tag "noindex, nofollow, noarchive"
+		respond 404
+	}
+}

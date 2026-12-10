@@ -1,0 +1,17 @@
+# /etc/systemd/system/webkonsol-ttyd.service — kur.sh yazar (__KOK__ ayar.json'daki gizli yol)
+[Unit]
+Description=Webkonsol ttyd (screen oturumlari icin terminal, yalniz unix soket)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Environment=HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8
+RuntimeDirectory=webkonsol
+RuntimeDirectoryMode=0700
+ExecStart=/opt/webkonsol/ttyd-baslat /run/webkonsol/ttyd.sock __KOK__
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

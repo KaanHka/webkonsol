@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# ttyd her bağlantıda bunu çalıştırır: ?arg=<oturum> ile gelen screen oturumuna bağlanır (screen -x, paylaşımlı).
+# Ad hem biçim kuralına uymalı hem screen -ls'te gerçekten olmalı; yoksa liste gösterilir, kabuk açılmaz.
+set -u
+export TERM=xterm-256color
+ad="${1:-}"
+
+oturumlar() { olarak screen -ls 2>/dev/null | awk -F'\t' '/^\t[0-9]+\./ { print $2 }'; }
+
+cik() {
+  printf '\r\n  %s\r\n\r\n  Açık oturumlar:\r\n' "$1"
+  [ -n "$kim" ] || oturumlar | sed 's/^/    /; s/$/\r/'
+  sleep 30
+  exit 1
+}
+
+# Üye hesabının oturumu "wk-ad:oturum": o kullanıcı olarak bağlanılır (script, terminali o kullanıcıya açar).
+kim=""
+if [[ "$ad" == *:* ]]; then
+  kim="${ad%%:*}"; ad="${ad#*:}"
+  [[ "$kim" =~ ^wk-[a-z0-9-]{1,28}$ ]] && id -u "$kim" >/dev/null 2>&1 || { printf '\r\n  Oturum bulunamadı.\r\n'; sleep 30; exit 1; }
+fi
+olarak() { if [ -n "$kim" ]; then runuser -u "$kim" -- env -i HOME="$(getent passwd "$kim" | cut -d: -f6)" TERM="$TERM" LANG=C.UTF-8 PATH=/usr/bin:/bin "$@"; else "$@"; fi; }
+[[ "$ad" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || cik "Oturum bulunamadı (geçersiz ad)."
+
+eslesen=()
+while IFS= read -r tam; do
+  [ -n "$tam" ] || continue
+  if [ "$tam" = "$ad" ] || [ "${tam#*.}" = "$ad" ]; then eslesen+=("$tam"); fi
+done < <(oturumlar)
+
+[ "${#eslesen[@]}" -eq 0 ] && cik "Oturum bulunamadı: $ad"
+[ "${#eslesen[@]}" -gt 1 ] && cik "Bu adla birden çok oturum var; pid.ad ile seç: $ad"
+hedef="${eslesen[0]}"
+
+# Uzun süredir açık bazı uygulamalar bağlanınca ekranı yeniden çizmiyor: 1,5 sn sonra Ctrl-L gönder.
+( sleep 1.5; olarak screen -S "$hedef" -X stuff $'\014' ) >/dev/null 2>&1 &
+if [ -n "$kim" ]; then exec runuser -u "$kim" -- env -i HOME="$(getent passwd "$kim" | cut -d: -f6)" TERM="$TERM" \
+  LANG=C.UTF-8 PATH=/usr/bin:/bin script -qfc "screen -x $hedef" /dev/null; fi
+exec screen -x "$hedef"

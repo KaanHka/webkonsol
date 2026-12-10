@@ -1,0 +1,20 @@
+# /etc/systemd/system/webkonsol-giris.service — kur.sh yazar
+[Unit]
+Description=Webkonsol giris ve aktarim (127.0.0.1:7682)
+After=network.target webkonsol-ttyd.service
+Wants=webkonsol-ttyd.service
+
+[Service]
+Type=simple
+User=root
+Environment=HOME=/root LANG=C.UTF-8 PYTHONUNBUFFERED=1
+Environment=WEBKONSOL_VERI=/var/lib/webkonsol
+StateDirectory=webkonsol
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /opt/webkonsol/giris.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

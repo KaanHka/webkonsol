@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# /usr/local/bin/pano — webkonsol Pano'sunun komut satırı (kur.sh yükler). Yardım: pano --help
+export WEBKONSOL_VERI="${WEBKONSOL_VERI:-/var/lib/webkonsol}"
+exec /usr/bin/python3 /opt/webkonsol/pano.py "$@"
