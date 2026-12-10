@@ -161,14 +161,14 @@ try {
   kontrol('bitince toplam süre yazıyor, sayaç duruyor', /^[4-6] sn sürdü$/.test(await s.locator('.m-sure').last().textContent()) && (await s.locator('[data-bas]:not(.zaman)').count()) === 0,
     await s.locator('.m-sure').last().textContent());
   await s.locator('.m-sar').last().hover();
-  await s.locator('.m-sar').last().getByRole('button').click();
-  await s.locator('.m-sar').last().getByRole('button').click();
+  await s.locator('.m-sar').last().getByRole('button', { name: /Geri al|Emin|Bu mesaj/ }).click();
+  await s.locator('.m-sar').last().getByRole('button', { name: /Geri al|Emin|Bu mesaj/ }).click();
   await kosul(async () => (await s.inputValue('#metin')) === 'uzun komut');
   await s.fill('#metin', '');
 
   // geri al: ikinci tıkla konuşma kısalır, metin yazma alanına döner
   const once = (await kullanici()).length;
-  const geri = s.locator('.m-sar').last().getByRole('button');
+  const geri = s.locator('.m-sar').last().getByRole('button', { name: /Geri al|Emin|Bu mesaj/ });
   await s.locator('.m-sar').last().hover();
   await geri.click();
   kontrol('Geri al tek tıkla silmez', (await kullanici()).length === once && (await geri.textContent()).includes('Tekrar tıkla'));
@@ -341,6 +341,61 @@ try {
   await s.goto(TABAN + '/sohbet'); await s.reload();
   await s.locator('.soh', { hasText: 'E2E görev kartı' }).first().click();
 
+  // model ve efor, "/" istemleri, kod kopyalama, mesajdan kart, dışa aktar
+  await api(s, '/ayarlar/istemler', { istemler: [{ ad: 'log', metin: 'Son hata loglarına bak, özetle' }, { ad: 'deploy', metin: 'Deploy durumunu kontrol et' }] });
+  await s.goto(TABAN + '/sohbet#' + sid); await s.reload();
+  await kosul(async () => (await s.textContent('#s-ad')) === 'E2E sohbet');
+  await s.selectOption('#model-sec', 'sonnet');
+  await s.selectOption('#efor-sec', 'high');
+  kontrol('model ve efor kaydedildi', await kosul(async () => { const v = await api(s, `/sohbet/s/${sid}`); return v.model === 'sonnet' && v.efor === 'high'; }));
+  await s.reload();
+  kontrol('model ve efor sayfa yenilenince yerinde', await kosul(async () => (await s.inputValue('#model-sec')) === 'sonnet' && (await s.inputValue('#efor-sec')) === 'high'));
+  await s.fill('#metin', ''); await s.type('#metin', '/de');
+  kontrol('"/" ile istem önerisi', await kosul(async () => !(await s.locator('#istem-oneri').isHidden())
+    && (await s.locator('#istem-oneri .i-ad').allTextContents()).join() === '/deploy'));
+  await s.screenshot({ path: `${CIKTI}/sohbet-istem.png` });
+  await s.press('#metin', 'Enter');
+  kontrol('Enter istemi yazar, göndermez', (await s.inputValue('#metin')) === 'Deploy durumunu kontrol et' && await s.locator('#istem-oneri').isHidden());
+  await s.fill('#metin', 'araçsız yankı\n```python\ndef selam(ad):\n    return "merhaba " + ad  # yorum\n```');
+  await s.click('#gonder');
+  kontrol('kod bloğu renkli', await kosul(async () => (await s.locator('.m-claude pre .k-a').count()) > 0 && (await s.locator('.m-claude pre .k-y').count()) > 0));
+  await s.locator('.m-claude pre .kod-kopyala').last().click();
+  kontrol('kopyala düğmesi', await kosul(async () => (await s.locator('.m-claude pre .kod-kopyala').last().textContent()).startsWith('Kopyala')));
+  await kosul(async () => (await api(s, `/sohbet/s/${sid}`)).durum !== 'calisiyor');
+  await bekle(300);
+  await s.locator('.m-sar').last().hover();
+  await s.locator('.m-sar .m-kart-ac').last().click();
+  kontrol('kart formu başlık önerisiyle', await kosul(async () => (await s.locator('.kart-form input[name=baslik]').inputValue()) === 'araçsız yankı'));
+  await s.fill('.kart-form input[name=baslik]', 'E2E mesajdan kart');
+  await s.click('.kart-form button[type=submit]');
+  kontrol('mesajdan kart açıldı ve sohbete bağlandı', await kosul(async () => (await s.locator('.kart-form .tamam-not').count()) === 1
+    && (await api(s, '/pano/veri')).kartlar.some(k => k.baslik === 'E2E mesajdan kart' && k.sohbet === sid)));
+  await s.screenshot({ path: `${CIKTI}/sohbet-kart-yap.png` });
+  const mk = (await api(s, '/pano/veri')).kartlar.find(k => k.baslik === 'E2E mesajdan kart');
+  await api(s, '/pano/kart/sil', { id: mk.id });
+  await s.click('#duzenle');
+  kontrol('düzenle panelinde dışa aktar', (await s.getAttribute('#disa-md', 'href')).endsWith(`/sohbet/s/${sid}/disa`));
+  const indirme = await Promise.all([s.waitForEvent('download'), s.click('#disa-md')]).then(([d]) => d);
+  kontrol('Markdown iniyor', indirme.suggestedFilename() === 'E2E-sohbet.md');
+  await s.click('#duzenle');
+  await api(s, `/sohbet/s/${sid}/duzenle`, { model: '', efor: '' });
+  await api(s, '/ayarlar/istemler', { istemler: [] });
+
+  // uzun sohbet: yalnız son mesajlar çizilir, yukarı kayınca öncekiler gelir
+  const uzun = (await api(s, '/sohbet/yeni', { ad: 'E2E uzun', dizin: '/tmp' })).sohbet;
+  for (let i = 0; i < 30; i++) {
+    await api(s, `/sohbet/s/${uzun.id}/mesaj`, { metin: `araçsız ${i}. mesaj` });
+    await kosul(async () => (await api(s, `/sohbet/s/${uzun.id}`)).durum !== 'calisiyor', 8000);
+  }
+  const uzunToplam = (await api(s, `/sohbet/s/${uzun.id}`)).mesajlar.length;
+  await s.goto(TABAN + '/sohbet#' + uzun.id); await s.reload();
+  kontrol('uzun sohbette yalnız son 80 mesaj', await kosul(async () => (await s.locator('#akis-ic [data-sira]').count()) === 80
+    && (await s.locator('.eski-yukle').count()) === 1), `toplam ${uzunToplam}`);
+  await s.evaluate(() => { document.querySelector('#akis').scrollTop = 0; });
+  kontrol('yukarı kayınca eskiler geldi', await kosul(async () => (await s.locator('#akis-ic [data-sira]').count()) === uzunToplam
+    && (await s.locator('.eski-yukle').count()) === 0));
+  await api(s, `/sohbet/s/${uzun.id}/sil`, {});
+
   // sil (ikinci tıkla)
   await s.goto(TABAN + '/sohbet#' + sid);
   await kosul(async () => (await s.textContent('#s-ad')) === 'E2E sohbet');
@@ -375,6 +430,14 @@ try {
     yazmaAlt: Math.round(document.querySelector('.yazma').getBoundingClientRect().bottom), boy: innerHeight }));
   kontrol('mobilde taşma yok, yazma alanı altta', olcu.yana <= 0 && Math.abs(olcu.yazmaAlt - olcu.boy) < 3, JSON.stringify(olcu));
   await m.screenshot({ path: `${CIKTI}/sohbet-mobil.png` });
+  kontrol('mobilde menü kapalı, ☰ görünüyor', (await m.locator('header.ust nav').isHidden()) && !(await m.locator('.menu-dugme').isHidden()));
+  await m.click('.menu-dugme');
+  kontrol('☰ menüyü açıyor', await kosul(async () => !(await m.locator('header.ust nav').isHidden())
+    && !(await m.locator('header.ust nav a', { hasText: 'Ayarlar' }).isHidden())));
+  await m.screenshot({ path: `${CIKTI}/sohbet-mobil-menu.png` });
+  await m.click('.akis', { position: { x: 20, y: 300 } });
+  kontrol('dışarı dokununca menü kapanıyor', await kosul(async () => await m.locator('header.ust nav').isHidden()));
+  kontrol('mobilde başlıkta Sil/Screen yok', (await m.locator('.akis-ust #sil').isHidden()) && (await m.locator('.akis-ust #screen').isHidden()));
   await m.click('#geri');
   kontrol('geri ile listeye dönüş', await kosul(async () => !(await m.locator('.sohbet-liste').isHidden())));
   await mobil.close();

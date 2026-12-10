@@ -1,5 +1,76 @@
 # Değişiklikler
 
+## 2026-12-10 · Model ve efor seçimi, hazır istemler, kod kopyalama ⚡
+
+Sohbet artık bir terminal penceresinden çok, tam bir sohbet uygulaması gibi. Model değiştirmek, sık yazdığın
+komutu çağırmak, kodu kopyalamak ya da bir mesajı işe çevirmek tek dokunuş.
+
+### Sohbette model ve efor
+
+![Model ve efor seçimi, hazır istemler](docs/istem-model.png)
+
+- Yazma kutusunun altında iki küçük seçim: **Model** (Fable, Opus, Sonnet, Haiku) ve **Efor** (Düşük, Orta, Yüksek,
+  Çok yüksek, En yüksek).
+- Seçim o sohbete kaydedilir, bir sonraki yanıttan geçerli olur. Her sohbet kendi modeliyle çalışabilir.
+- **Oto** seçiliyse sunucudaki Claude Code ayarı kullanılır; hangi model olduğu yanında yazar: **Oto (Opus)** gibi.
+
+### Hazır istemler
+
+- Sık yazdıklarını Ayarlar'da `/log`, `/deploy-kontrol`, `/test` gibi adlarla kaydet (en çok 40 istem).
+- Sohbette `/` yazınca liste açılır; yazdıkça süzülür, okla seçip Enter ya da Tab ile metni kutuya alırsın.
+- Ayarlar'dan açılıp kapatılabilen bir özellik; yalnız yönetici düzenler.
+
+### Kod blokları
+
+![Renkli kod bloğu ve Kopyala](docs/kod-blogu.png)
+
+- Her kod bloğunun üstünde dil etiketi ve **Kopyala** düğmesi; kopyalanınca "Kopyalandı ✓".
+- Anahtar kelime, metin, sayı, fonksiyon ve yorumlar renkli; açık ve koyu temaya uyumlu. Dış kütüphane yok.
+
+### Mesajdan Pano kartı
+
+![Mesajdan kart açma](docs/kart-yap.png)
+
+- Bir mesajın altındaki **Kart yap** ile o mesajdan doğrudan Pano kartı aç.
+- Başlık mesajdan önerilir, projeyi seçersin; kart "Sırada" sütununa düşer ve o sohbete bağlanır.
+
+### Rutinde "yalnız sorun varsa haber ver"
+
+![Rutin bildirim seçimi](docs/rutin-bildirim.png)
+
+- Her rutinde **Her zaman haber ver** ya da **Yalnız sorun varsa haber ver** seçilir.
+- İkincisinde ajan sorun bulmazsa Telegram sessiz kalır; sonuç yine sohbette durur. Rutin kartında
+  "yalnız sorun varsa" etiketi görünür.
+
+### Dışa aktar
+
+- Düzenle panelinden sohbeti **Markdown** olarak indir ya da **Yazdır / PDF** ile temiz, açık renkli bir çıktı al.
+  Komutlar ve değişen dosyalar da çıktıda yer alır.
+
+### Telefonda ☰ menü
+
+<p align="center"><img src="docs/mobil-menu.png" alt="Telefonda menü" width="320"></p>
+
+- Üst menü tek ☰ düğmesine toplandı; dışarı dokununca kapanır.
+- Sohbet başlığındaki Screen ve Sil düğmeleri Düzenle paneline taşındı, başlık ferahladı.
+- Telefonda "Kart yap" yalnız senin mesajlarında çıkar, ekran kalabalıklaşmaz.
+
+### Uzun sohbetler hızlı
+
+- Yüzlerce mesajlık sohbetlerde yalnız son 80 mesaj çizilir; yukarı kaydırdıkça öncekiler yüklenir, kaydırma
+  yerinden oynamaz.
+
+### Pano
+
+![Pano](docs/pano.png)
+
+- README'deki Pano görseli güncel tasarımla yenilendi.
+
+> **English.** Per-chat model and effort pickers ("Auto" shows the server default, e.g. *Oto (Opus)*), saved slash
+> prompts (`/name`), code blocks with a copy button and syntax colors, "make a board card from this message",
+> routines that notify only when something is wrong, Markdown export and print-to-PDF, a hamburger menu on phones,
+> and windowed rendering for long chats.
+
 ## 2026-12-10 · Ajan, alt ajanlar, rutinler ve yeni sohbet ekranı 🚀
 
 Şimdiye kadarki en büyük güncelleme. Sohbet ekranı baştan tasarlandı; ajan artık ne yaptığını açıkça söylüyor,

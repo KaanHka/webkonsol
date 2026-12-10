@@ -12,6 +12,7 @@ os.environ.pop("WEBKONSOL_SOHBET", None)
 os.environ["PANO_PROJELER"] = "genel:Genel,web:Web,api:API,analiz:Analiz,altyapi:Altyapı"   # örnek projeler
 sys.path.insert(0, str(KOK_DIZIN))
 import pano  # noqa: E402
+import rutin  # noqa: E402
 import sohbet  # noqa: E402
 import telegram_bot  # noqa: E402
 
@@ -420,6 +421,19 @@ class TelegramTest(unittest.TestCase):
         self.bekle(lambda: self.sv.sohbet.getir(s["id"])["durum"] != "calisiyor")
         time.sleep(0.2)
         self.assertEqual(self.bot.mesajlar(), [])
+
+    def test_sessiz_rutin_yalniz_sorun_varsa_bildirir(self):
+        self.eslestir()
+        for metin, sessiz, beklenen in (("araçsız sorunsuz", True, 0), ("araçsız sorunlu", True, 1),
+                                        ("araçsız sorunsuz", False, 1)):
+            self.bot.cagrilar.clear()
+            s = self.sv.sohbet.olustur("Rutin", "/tmp", kaynak="rutin", ek={"sessiz": True} if sessiz else None)
+            self.sv.sohbet.gonder(s["id"], rutin.gorev_metni({"ad": "x", "metin": metin, "sessiz": sessiz}), "rutin")
+            self.bekle(lambda: self.sv.sohbet.getir(s["id"])["durum"] != "calisiyor")
+            time.sleep(0.2)
+            self.assertEqual(len(self.bot.mesajlar()), beklenen, (metin, sessiz, self.bot.mesajlar()))
+        self.assertIn('"SORUN YOK"', rutin.gorev_metni({"ad": "x", "metin": "y", "sessiz": True}))
+        self.assertNotIn("SORUN YOK", rutin.gorev_metni({"ad": "x", "metin": "y"}))
 
     # ------------------------------------------------ biçim
 

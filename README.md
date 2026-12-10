@@ -30,6 +30,10 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
   yazarken metnin sonunda imleç.
 - **Alt ajanlar:** ajan işi alt ajanlara bölüp aynı anda çalıştırabilir. Her alt ajan kendi kartında: ne yaptığı,
   kaç adım attığı, şu an hangi adımda olduğu; üstte "3 alt ajan · 2 çalışıyor" özeti.
+- **Model ve efor:** her sohbetin modelini ve eforunu yazma kutusundan tek dokunuşla değiştir; **Oto** seçiliyken
+  sunucunun varsayılan modeli yanında yazar, örneğin "Oto (Opus)".
+- **Hazır istemler:** sık yazdıklarını kaydet, sohbette `/` yazınca seç. Kod bloklarında Kopyala düğmesi ve renklendirme.
+- **Mesajdan kart ve dışa aktarma:** mesajı tek dokunuşla Pano kartına çevir; sohbeti Markdown ya da PDF olarak al.
 - **Claude'dan dosya al:** Claude bir PDF, sunum, tablo ya da görsel hazırladığında dosya mesajın içinde önizlemeli
   bir kart olarak çıkar. Karta dokununca yeni sekmede açılır, ⤓ ile indirilir. Senin eklediğin dosyalar da aynı
   kartla görünür. Telegram'dan başlattığın işte dosya bota fotoğraf ya da belge olarak da gelir.
@@ -42,7 +46,7 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
 - **Sohbetlerde arama:** eski sohbetlerin başlığında ve mesajlarında ara. Türkçe harf ve büyük/küçük harf fark
   etmez ("isik" yazınca "Işık" da bulunur); sonuca dokununca o mesaja gidilir ve vurgulanır.
 - **Rutinler:** "her hafta içi 09:00'da logları tara" gibi zamanlanmış işler. Her çalıştırma kendi sohbetini açar,
-  sonuç Telegram'a gelir. Durdurma, düzenleme ve "Şimdi çalıştır" var.
+  sonuç Telegram'a gelir (istersen yalnız sorun varsa). Durdurma, düzenleme ve "Şimdi çalıştır" var.
 - **Kart yorumları:** Pano kartına Claude için yorum yaz; Claude o kartın işine döndüğünde okunmamış yorumları
   alır, kartta "✓ Ajan okudu" görünür.
 - **Sunucu durumu:** üst çubukta CPU, bellek ve disk göstergesi. Disk %90'ı geçince Telegram'a uyarı gelir.
@@ -69,6 +73,16 @@ Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz 
 
 ![Sohbet](docs/sohbet.png)
 
+**Model, efor ve hazır istemler:** her sohbete ayrı model/efor; `/` ile kayıtlı istemler
+
+![Model ve efor seçimi, hazır istemler](docs/istem-model.png)
+
+**Kod blokları ve mesajdan kart:** renkli kod, tek dokunuşla kopyala; bir mesajdan Pano kartı aç
+
+| | |
+|---|---|
+| ![Kod bloğu](docs/kod-blogu.png) | ![Kart yap](docs/kart-yap.png) |
+
 **Alt ajanlar:** aynı anda çalışan iki alt ajan, her biri ne yaptığıyla; altta canlı durum göstergesi
 
 ![Alt ajanlar](docs/alt-ajanlar.png)
@@ -77,11 +91,11 @@ Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz 
 
 ![Değişiklik özeti](docs/degisiklik-ozeti.png)
 
-**Rutinler ve Ayarlar:** zamanlanmış işler; her bölümü ve özelliği açıp kapatma
+**Rutinler ve Ayarlar:** zamanlanmış işler, istersen yalnız sorun varsa bildirim; her bölümü ve özelliği açıp kapatma
 
 | | |
 |---|---|
-| ![Rutinler](docs/rutinler.png) | ![Ayarlar](docs/ayarlar.png) |
+| ![Rutinler](docs/rutin-bildirim.png) | ![Ayarlar](docs/ayarlar.png) |
 
 **Arama ve kart yorumları**
 
@@ -96,6 +110,10 @@ Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz 
 **Dosya kartları:** Claude'un hazırladığı görsel, sunum, tablo ve metin; dokun aç, ⤓ indir
 
 ![Dosya kartları](docs/dosya-kartlari.png)
+
+**Telefonda:** ☰ menü, sade sohbet başlığı
+
+<p align="center"><img src="docs/mobil-menu.png" alt="Telefonda menü" width="320"></p>
 
 ## Nasıl çalışır
 

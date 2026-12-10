@@ -560,6 +560,15 @@ class SohbetTest(unittest.TestCase):
         self.yon.sil(s["id"])
         self.assertEqual(self.yon.liste(), [])
 
+    def test_varsayilan_model(self):
+        with tempfile.TemporaryDirectory() as d:
+            ev = Path(d)
+            self.assertEqual(sohbet.varsayilan_model(ev), "")                  # ayar yok: yalnız "Oto"
+            (ev / ".claude").mkdir()
+            for deger, beklenen in (("opus", "Opus"), ("claude-sonnet-4-5-20250929", "Sonnet 4.5"), ("opus[1m]", "Opus")):
+                (ev / ".claude" / "settings.json").write_text(json.dumps({"model": deger}))
+                self.assertEqual(sohbet.varsayilan_model(ev), beklenen)
+
     def test_gorev_metni(self):
         kart = {"id": 82, "proje": "analiz", "baslik": "ilk 11", "ozet": "kadro", "aciklama": "Ne: x",
                 "karar": "Yapalım bunu", "notlar": [{"yazan": "yonetici", "metin": "acele yok"}]}

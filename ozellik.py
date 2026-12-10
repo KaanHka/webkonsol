@@ -21,7 +21,10 @@ LISTE = (
      "Pano kartına yorum yazılır; ajan o kartın işine döndüğünde okunmamış yorumları alır."),
     ("rutinler", "Zamanlanmış işler",
      "Belirlediğin gün ve saatte ajana giden görevler; her çalıştırma kendi sohbetini açar."),
+    ("istemler", "Hazır istemler",
+     "Sohbette \"/\" yazınca sık kullandığın istemler çıkar; aşağıdan eklenir ve düzenlenir."),
 )
+ISTEM_SINIRI = 40
 ADLAR = tuple(ad for ad, _, _ in LISTE)
 
 
@@ -35,3 +38,24 @@ def temizle(veri) -> dict[str, bool]:
     if not isinstance(veri, dict):
         return {}
     return {ad: deger for ad, deger in veri.items() if ad in ADLAR and isinstance(deger, bool)}
+
+
+def istemleri_temizle(veri) -> list[dict]:
+    """[{ad, metin}]: ad kısa ve boşluksuz (sohbette "/ad"), metin boş olamaz. Hatalıda ValueError."""
+    if not isinstance(veri, list) or len(veri) > ISTEM_SINIRI:
+        raise ValueError(f"En çok {ISTEM_SINIRI} istem olabilir.")
+    sonuc, adlar = [], set()
+    for x in veri:
+        ad = str((x or {}).get("ad") or "").strip().lstrip("/")
+        metin = str((x or {}).get("metin") or "").strip()
+        if not ad and not metin:
+            continue
+        if not ad or len(ad) > 32 or any(c.isspace() for c in ad):
+            raise ValueError(f"İstem adı boşluksuz ve en çok 32 harf olmalı: {ad or '(boş)'}")
+        if not metin or len(metin) > 8000:
+            raise ValueError(f"/{ad}: metin boş ya da çok uzun.")
+        if ad.lower() in adlar:
+            raise ValueError(f"/{ad} iki kez yazılmış.")
+        adlar.add(ad.lower())
+        sonuc.append({"ad": ad, "metin": metin})
+    return sonuc

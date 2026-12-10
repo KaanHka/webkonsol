@@ -164,6 +164,9 @@ def tur(mesaj):
                 {"type": "tool_use", "id": "h" + aid, "name": "SubagentHandback", "input": {"message": "bitti"}}]}})
             yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": aid,
                  "content": "iki dosya okundu" if aid == "a1" else f"{len(yollar)} log okundu"}]}})
+    if "argümanlar" in mesaj:                            # model ve efor gerçekten geçti mi (sohbet başına seçim)
+        ek = [x for i, x in enumerate(arg) if x in ("--model", "--effort") or (i and arg[i - 1] in ("--model", "--effort"))]
+        yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": "Argümanlar: " + " ".join(ek)}]}})
     if "yankı" in mesaj:                                 # aldığı metni geri söyler (bağlam ekleme testi)
         yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": "Aldım: " + mesaj}]}})
     if "dosyayı ver:" in mesaj:                          # Claude'un kullanıcıya dosya vermesi
@@ -171,7 +174,8 @@ def tur(mesaj):
         yaz({"type": "assistant", "message": {"content": [{"type": "text", "text":
              "Hazırladım.\n" + "\n".join(f"[[dosya: {y}]]" for y in yollar)}]}})
     kaydet("assistant", "Bitti")
-    yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": "Bitti: **iki** dosya var."}]}})
+    son_metin = "SORUN YOK\nHer şey yolunda." if "sorunsuz" in mesaj else "Bitti: **iki** dosya var."
+    yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": son_metin}]}})
     if "denetim" in mesaj:                               # Stop kancası geri çevirdi
         yaz({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text":
              "Stop hook feedback:\nTur sonu denetimi (webkonsol):\n- x"}]}})

@@ -25,6 +25,9 @@ class RutinHatasi(Exception):
     pass
 
 
+SORUN_YOK = "SORUN YOK"
+
+
 def simdi() -> datetime:
     return datetime.now(SAAT_DILIMI)
 
@@ -51,7 +54,8 @@ def kaydet(yol: Path, alanlar: dict) -> dict:
          "metin": _metin(alanlar.get("metin"), "Görev", 8000),
          "saat": str(alanlar.get("saat") or "").strip(),
          "dizin": str(alanlar.get("dizin") or "").strip() or "/root",
-         "acik": alanlar.get("acik") is not False}
+         "acik": alanlar.get("acik") is not False,
+         "sessiz": alanlar.get("sessiz") is True}   # yalnız sorun bulursa Telegram'a yazar
     if not SAAT.fullmatch(r["saat"]):
         raise RutinHatasi("Saat SS:DD biçiminde olmalı (ör. 09:00).")
     gunler = alanlar.get("gunler")
@@ -117,7 +121,10 @@ def zamani_gelenler(veri: dict, an: datetime) -> list[dict]:
 def gorev_metni(r: dict) -> str:
     return (f"[Zamanlanmış iş: {r['ad']}]\nBu mesajı webkonsol'daki bir rutin gönderdi; kullanıcı şu an başında "
             "olmayabilir. İşi yap, sonunda kısa bir özet yaz (sonuç Telegram'a da gider). Pano kartı açma. Riskli ya da "
-            "geri alınamaz bir adım gerekiyorsa yapma, özetinde kullanıcıya sor.\n\n" + r["metin"])
+            "geri alınamaz bir adım gerekiyorsa yapma, özetinde kullanıcıya sor.\n\n"
+            + (f"Kullanıcı yalnız sorun olunca haber almak istiyor: bildirilecek bir sorun yoksa son yanıtının ilk satırı "
+               f"tam olarak \"{SORUN_YOK}\" olsun, ardından tek cümlelik özet yaz.\n\n" if r.get("sessiz") else "")
+            + r["metin"])
 
 
 def gun_metni(gunler: list[int]) -> str:

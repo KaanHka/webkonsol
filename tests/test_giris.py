@@ -12,7 +12,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 
 GECICI = Path(tempfile.mkdtemp(prefix="wk-test-"))
 os.environ.update({"WEBKONSOL_AYAR": str(GECICI / "ayar.json"), "WEBKONSOL_VERI": str(GECICI / "veri"),
@@ -583,6 +583,66 @@ class GirisTest(unittest.TestCase):
             self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"arama": True, "degisiklik": True, "yorumlar": True}}), jb)
         self.istek("POST", KOK + f"/sohbet/s/{sid}/sil", "{}", jb)
         self.istek("POST", KOK + "/pano/kart/sil", json.dumps({"id": kart}), jb)
+
+    def test_model_efor_disa_aktar_istem_ve_mesajdan_kart(self):
+        import sohbet as sohbet_modulu
+        sohbet_modulu.CLAUDE = str(Path(__file__).resolve().parent / "sahte_claude.py")
+        cerez = self.oturum_cerezi()
+        b = {"Cookie": cerez, "Origin": "https://webkonsol.test"}
+        jb = {**b, "Content-Type": "application/json"}
+        y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "Model Denemesi", "dizin": "/tmp"}), jb)
+        sid = json.loads(veri)["sohbet"]["id"]
+        # model ve efor: geçersiz değer reddedilir, geçerlisi bir sonraki süreçte CLI argümanı olur
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"model": "gpt"}), jb)
+        self.assertEqual(y.status, 400)
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"model": "sonnet", "efor": "high"}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": "araçsız argümanlar"}), jb)
+        son = self._bitene_kadar(b, sid)
+        y, veri = self.istek("GET", KOK + f"/sohbet/s/{sid}", basliklar=b)
+        s = json.loads(veri)
+        self.assertEqual((s["model"], s["efor"]), ("sonnet", "high"))
+        cevap = [x["metin"] for x in s["mesajlar"] if x["rol"] == "claude" and x["metin"].startswith("Argümanlar")][-1]
+        self.assertEqual(cevap, "Argümanlar: --model sonnet --effort high")
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"model": "", "efor": ""}), jb)   # varsayılana dön
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": "araçsız argümanlar"}), jb)
+        self._bitene_kadar(b, sid, son)
+        y, veri = self.istek("GET", KOK + f"/sohbet/s/{sid}", basliklar=b)
+        cevap = [x["metin"] for x in json.loads(veri)["mesajlar"] if x["rol"] == "claude" and x["metin"].startswith("Argümanlar")][-1]
+        self.assertEqual(cevap.strip(), "Argümanlar:")
+        # dışa aktar: Markdown dosyası olarak iner
+        y, veri = self.istek("GET", KOK + f"/sohbet/s/{sid}/disa", basliklar=b)
+        self.assertEqual(y.status, 200)
+        self.assertIn("attachment", y.getheader("Content-Disposition"))
+        self.assertIn("Model-Denemesi.md", unquote(y.getheader("Content-Disposition")))
+        md_ = veri.decode() if isinstance(veri, bytes) else veri
+        self.assertTrue(md_.startswith("# Model Denemesi"))
+        self.assertIn("## Sen", md_)
+        self.assertIn("## Ajan", md_)
+        self.assertIn("Argümanlar: --model sonnet --effort high", md_)
+        # mesajdan kart: kart o sohbete bağlanır
+        y, veri = self.istek("POST", KOK + "/pano/kart", json.dumps({"proje": "genel", "baslik": "Mesajdan iş", "durum": "sirada",
+                                                                 "sohbet": sid}), jb)
+        self.assertEqual(y.status, 200, veri)
+        kart = json.loads(veri)["kart"]
+        self.assertEqual(kart["sohbet"], sid)
+        y, veri = self.istek("GET", KOK + "/sohbet/liste", basliklar=b)
+        s = next(x for x in json.loads(veri)["sohbetler"] if x["id"] == sid)
+        self.assertIn(kart["id"], [g_["id"] for g_ in s["gorevler"]])
+        self.istek("POST", KOK + "/pano/kart/sil", json.dumps({"id": kart["id"]}), jb)
+        # hazır istemler: Ayarlar'dan kaydedilir, sohbet sayfasına gömülür; hatalı ad reddedilir
+        y, veri = self.istek("POST", KOK + "/ayarlar/istemler", json.dumps({"istemler": [{"ad": "iki kelime", "metin": "x"}]}), jb)
+        self.assertEqual(y.status, 400)
+        y, veri = self.istek("POST", KOK + "/ayarlar/istemler", json.dumps({"istemler": [
+            {"ad": "/log", "metin": "Son hata loglarına bak"}, {"ad": "", "metin": ""}]}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.assertEqual(json.loads(veri)["istemler"], [{"ad": "log", "metin": "Son hata loglarına bak"}])
+        y, veri = self.istek("GET", KOK + "/sohbet", basliklar=b)
+        self.assertIn("Son hata loglarına bak", veri.decode() if isinstance(veri, bytes) else veri)
+        y, veri = self.istek("GET", KOK + "/ayarlar", basliklar=b)
+        self.assertIn("Son hata loglarına bak", veri.decode() if isinstance(veri, bytes) else veri)
+        self.istek("POST", KOK + "/ayarlar/istemler", json.dumps({"istemler": []}), jb)
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/sil", "{}", jb)
 
     def test_alt_ajan_ve_evre(self):
         import sohbet as sohbet_modulu

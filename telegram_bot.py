@@ -22,6 +22,7 @@ from pathlib import Path
 import guvenlik as g
 import pano
 import dosya as belgeler  # noqa: E402
+import rutin
 import sohbet as sohbetler
 
 KOMUTLAR = """<b>Webkonsol botu</b>
@@ -331,6 +332,9 @@ class Bot:
         if kaynak not in ("telegram", "pano", "rutin") or not self.sahip:
             return
         yanit = [m for m in s["tur"] if m["rol"] == "claude"]
+        if kaynak == "rutin" and s.get("sessiz") and yanit and not olay.get("not") \
+                and yanit[-1]["metin"].lstrip().startswith(rutin.SORUN_YOK):
+            return                                       # "yalnız sorun varsa haber ver" rutini: sorun yok
         araclar = sum(1 for m in s["tur"] if m["rol"] == "arac")
         baslik = f"<b>{html.escape(s['ad'])}</b>" + (f" · {araclar} araç" if araclar else "")
         sn = sum(m.get("tur_sn", 0) for m in s["tur"])

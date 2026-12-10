@@ -47,6 +47,27 @@ SOHBET_GORSELI = 200
 GORSEL_ADI = re.compile(r"[0-9a-f]{16}\.(png|jpg|gif|webp)")
 GORSEL_TURU = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 SCREEN_ADI = re.compile(r"[A-Za-z0-9._-]{1,64}")
+# sohbet başına model ve efor (boş: CLI'nin varsayılanı); değişiklik bir sonraki yanıttan geçerli
+MODELLER = {"": "Varsayılan", "fable": "Fable", "opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku"}
+def varsayilan_model(ev: Path | None = None) -> str:
+    """Oto seçiliyken Claude Code'un kullanacağı model, okunur adıyla ("Opus", "Sonnet 4.5"); bilinmiyorsa boş.
+    Sıra CLI'ninkiyle aynı: ANTHROPIC_MODEL, sonra ~/.claude/settings.json içindeki "model"."""
+    ad = os.environ.get("ANTHROPIC_MODEL", "") if ev is None else ""
+    if not ad:
+        try:
+            ad = str(json.loads(((ev or Path.home()) / ".claude" / "settings.json").read_text(encoding="utf-8")).get("model") or "")
+        except (OSError, ValueError, AttributeError):
+            ad = ""
+    ad = re.sub(r"\[.*?\]", "", ad).strip().lower()                   # "opus[1m]" → "opus"
+    m = re.fullmatch(r"(?:claude-)?(fable|opus|sonnet|haiku)(?:-(\d+)(?:-(\d+))?)?(?:-\d{8})?", ad)
+    if not m:
+        return ad[:24]
+    surum = ".".join(x for x in m.groups()[1:] if x)
+    return m.group(1).capitalize() + (f" {surum}" if surum else "")
+
+
+EFORLAR = {"": "Varsayılan", "low": "Düşük", "medium": "Orta", "high": "Yüksek", "xhigh": "Çok yüksek",
+           "max": "En yüksek"}
 # Claude'un kullanıcıya verdiği dosya: yanıtta kendi satırında [[dosya: /mutlak/yol]]; sohbete indirme kartı olur
 DOSYA_ISARETI = re.compile(r"^[ \t]*\[\[dosya:[ \t]*([^\]\n]+?)[ \t]*\]\][ \t]*$\n?", re.M)
 MESAJ_DOSYASI = 10
@@ -730,7 +751,7 @@ class Yonetici:
     # ------------------------------------------------ yazma
 
     def olustur(self, ad: str, dizin: str | None = None, kart: int | None = None, kaynak: str = "web",
-                screen: str | None = None, hesap: str | None = None) -> dict:
+                screen: str | None = None, hesap: str | None = None, ek: dict | None = None) -> dict:
         ad = " ".join((ad or "").split())[:80] or f"Sohbet {datetime.now().strftime('%d.%m %H:%M')}"
         yol = Path(dizin or "/root").expanduser()
         if not yol.is_absolute() or not yol.is_dir():
@@ -743,7 +764,7 @@ class Yonetici:
             s = {"id": sid, "ad": ad, "dizin": str(yol), "oturum_id": str(uuid.uuid4()), "baslatildi": False,
                  "durum": "hazir", "kart": kart, "screen": screen, "kaynak": kaynak, "hesap": hesap,
                  "olusturma": simdi_iso(), "guncelleme": simdi_iso(),
-                 "maliyet": 0.0, "mesajlar": [], "sira": [], "sira_bekliyor": False}
+                 "maliyet": 0.0, "mesajlar": [], "sira": [], "sira_bekliyor": False, **(ek or {})}
             self.sohbetler[sid] = s
             self._yaz(s)
             return s
@@ -783,10 +804,44 @@ class Yonetici:
                 s["ad"] = " ".join((alanlar["ad"] or "").split())[:80] or s["ad"]
             if "kart" in alanlar:
                 s["kart"] = alanlar["kart"]
+            for alan, gecerli in (("model", MODELLER), ("efor", EFORLAR)):
+                if alan in alanlar:
+                    if alanlar[alan] not in gecerli:
+                        raise SohbetHatasi(f"Geçersiz {alan}: {alanlar[alan]}")
+                    s[alan] = alanlar[alan]
             g.json_yaz(self.dizin / f"{sid}.json", s)   # "güncelleme" değişmez: listede yerinde kalsın
             return s
 
     # ------------------------------------------------ görseller
+
+    def disa_aktar(self, sid: str) -> str:
+        """Konuşmanın Markdown hâli: mesajlar, kısaltılmış araç satırları, değişiklik özetleri."""
+        s = self.getir(sid)
+        satir = [f"# {s['ad']}", "", f"- Dizin: `{s['dizin']}`", f"- Başlangıç: {s.get('olusturma', '')}"]
+        if s.get("model") or s.get("efor"):
+            satir.append(f"- Model: {MODELLER.get(s.get('model') or '', '')} · Efor: {EFORLAR.get(s.get('efor') or '', '')}")
+        satir.append("")
+        onceki = None
+        for m in s["mesajlar"]:
+            rol = m.get("rol")
+            if rol == "kullanici":
+                satir += ["", f"## Sen · {m.get('zaman', '')[:16].replace('T', ' ')}", "", m.get("metin", "")]
+            elif rol == "claude":
+                if onceki not in ("claude", "arac", "degisiklik"):
+                    satir += ["", "## Ajan", ""]
+                satir += [DOSYA_ISARETI.sub("", m.get("metin", "")).rstrip(), ""]
+            elif rol == "arac":
+                if onceki not in ("claude", "arac", "degisiklik"):
+                    satir += ["", "## Ajan", ""]
+                ad = "Alt ajan" if m.get("ad") in ("Agent", "Task") else m.get("ad", "")
+                satir.append(f"> `{ad}` · {m.get('metin', '')}" + (" (hata)" if m.get("hata") else ""))
+            elif rol == "degisiklik":
+                d = m.get("dosyalar") or []
+                satir += ["", f"> ✏️ {len(d)} dosya değişti: " + ", ".join(f"`{f['yol']}` (+{f['ekle']} −{f['sil']})" for f in d), ""]
+            elif m.get("metin"):
+                satir += ["", f"_{m['metin']}_", ""]
+            onceki = rol
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(satir)).strip() + "\n"
 
     def dosya_ekle(self, sid: str, ad: str, veri: bytes) -> str:
         """Belge (PDF, Word…); dönen ad görsellerle aynı listede ("gorseller") taşınır."""
@@ -1155,6 +1210,10 @@ class Yonetici:
         arg += ["--resume", s["oturum_id"]] if s.get("baslatildi") else ["--session-id", s["oturum_id"], "--name", s["ad"]]
         if s.get("baslatildi") and s.get("kes"):
             arg += ["--resume-session-at", s["kes"]]    # geri alınan mesajdan önceki nokta
+        if s.get("model"):
+            arg += ["--model", s["model"]]
+        if s.get("efor"):
+            arg += ["--effort", s["efor"]]
         birim, dizin = None, s["dizin"]
         if s.get("hesap"):                              # üye: kendi kullanıcısıyla, korumalı systemd biriminde
             arg[arg.index("--append-system-prompt") + 1] = uye_notu(sistem) + "\n\n" + \

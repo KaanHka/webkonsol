@@ -72,6 +72,23 @@ button,input,textarea{font:inherit;color:inherit}
   scrollbar-width:none;white-space:nowrap}
 .ust nav::-webkit-scrollbar{display:none}
 .ust .marka{flex:none}
+.ust{position:relative}
+.menu-ac{display:none}
+.menu-dugme{display:none;margin-left:auto;width:38px;height:34px;border-radius:9px;border:1px solid var(--cizgi);
+  align-items:center;justify-content:center;flex-direction:column;gap:4px;cursor:pointer;flex:none}
+.menu-dugme i{display:block;width:16px;height:1.6px;border-radius:1px;background:var(--yazi);transition:transform .15s,opacity .15s}
+@media (max-width:760px){
+  .menu-dugme{display:inline-flex}
+  .ust nav{display:none;position:absolute;top:calc(100% + 6px);right:10px;z-index:60;flex-direction:column;align-items:stretch;
+    gap:2px;min-width:200px;padding:6px;margin:0;background:var(--yuzey);border:1px solid var(--cizgi2);border-radius:12px;
+    box-shadow:0 14px 40px -12px rgba(0,0,0,.5);overflow:visible}
+  .ust nav a,.ust nav .metin-dugme{display:block;padding:9px 12px;border-radius:8px;text-align:left;color:var(--yazi);font-size:15px;line-height:1.35}
+  .ust nav a:hover,.ust nav .metin-dugme:hover,.ust nav a[aria-current]{background:var(--yuzey2)}
+  .menu-ac:checked ~ nav{display:flex}
+  .menu-ac:checked ~ .menu-dugme i:nth-child(1){transform:translateY(5.6px) rotate(45deg)}
+  .menu-ac:checked ~ .menu-dugme i:nth-child(2){opacity:0}
+  .menu-ac:checked ~ .menu-dugme i:nth-child(3){transform:translateY(-5.6px) rotate(-45deg)}
+}
 .ust nav a:hover,.metin-dugme:hover{color:var(--yazi)}
 .metin-dugme{background:none;border:0;padding:0;color:var(--soluk);cursor:pointer}
 .metin-dugme.uyari{color:var(--hata)}
@@ -180,6 +197,15 @@ table.liste{width:100%;border-collapse:collapse}
 .rutin-alt{display:flex;gap:14px;flex-wrap:wrap;color:var(--ince);font-size:12.5px}
 .rutin-alt a{color:var(--soluk);border-bottom:1px solid var(--cizgi2)}
 .rutin-alt .uyari{color:var(--hata)}
+.rutin-etiket{font-size:11.5px;color:var(--soluk);border:1px solid var(--cizgi2);border-radius:999px;padding:1px 8px}
+.istem-liste{display:grid;gap:10px;margin:0 0 12px}
+.sayfa > .dugmeler{display:flex;gap:10px;align-items:center}
+.istem-satir{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey)}
+.istem-ad{display:flex;align-items:center;gap:4px}
+.istem-on{font-family:var(--mono);color:var(--odak);font-weight:600}
+.istem-satir textarea{height:auto;min-height:38px;padding:8px 11px;resize:vertical;line-height:1.45}
+.istem-satir .metin-dugme{padding-top:9px}
+@media (max-width:560px){.istem-satir{grid-template-columns:minmax(0,1fr) auto}.istem-satir textarea{grid-column:1/-1;grid-row:2}}
 .rutin-form{display:grid;gap:12px;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);padding:16px;margin:0 0 18px}
 .rutin-form[hidden]{display:none}
 .rutin-form label{display:grid;gap:5px;font-size:12.5px;color:var(--soluk)}
@@ -304,6 +330,8 @@ def ust_cubuk(kok: str, *, notlar: bool = False, oz: dict | None = None, yonetic
     marka = f"{e(kok)}/" if acik("oturumlar") else f"{e(kok)}/sohbet"
     return f"""<header class="ust">
 <a class="marka" href="{marka}">Webkonsol</a>{durum}
+<input type="checkbox" class="menu-ac" id="menu-ac" aria-hidden="true" tabindex="-1">
+<label class="menu-dugme" for="menu-ac" role="button" aria-label="Menü" tabindex="0"><i></i><i></i><i></i></label>
 <nav>{oturumlar}<a href="{e(kok)}/sohbet">Sohbet</a>{pano}{rutin}{notlar_dugme}{ayarlar}<a href="{e(kok)}/cikis">Çıkış</a></nav>
 </header>"""
 
@@ -389,6 +417,13 @@ NOTLAR_JS = r"""(function () {
 
 ORTAK_JS = r"""window.wk = (function () {
   const KOK = document.body.dataset.kok;
+  // telefonda ☰ menü: dışarı dokununca ya da menüden bir şey seçince kapanır; klavyeyle Enter/boşluk açar
+  const menu = document.getElementById('menu-ac');
+  if (menu) {
+    document.addEventListener('click', e => { if (menu.checked && (!e.target.closest('.ust') || e.target.closest('.ust nav'))) menu.checked = false; });
+    const d = document.querySelector('.menu-dugme');
+    if (d) d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu.checked = !menu.checked; } });
+  }
   async function post(yol, govde) {
     const r = await fetch(KOK + yol, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(govde)});
     if (r.status === 401) { location.href = KOK + '/giris'; throw new Error('Giriş gerekli'); }
@@ -698,6 +733,34 @@ NOTLAR_JS = NOTLAR_JS + "\n" + DURUM_JS
 AYARLAR_JS = r"""(function () {
   const {post} = window.wk;
   const hata = document.getElementById('ayar-hata');
+  // hazır istemler: satır satır düzenlenir, "Kaydet" hepsini birden yazar
+  const il = document.getElementById('istem-liste');
+  if (il) {
+    const durum = document.getElementById('istem-durum');
+    const satir = (x = {ad: '', metin: ''}) => {
+      const d = document.createElement('div'); d.className = 'istem-satir';
+      const ad = Object.assign(document.createElement('input'), {className: 'alan mono', value: x.ad, placeholder: 'ad', maxLength: 32,
+        spellcheck: false, autocapitalize: 'none'});
+      ad.setAttribute('aria-label', 'İstem adı');
+      const on = document.createElement('span'); on.className = 'istem-on'; on.textContent = '/';
+      const m = Object.assign(document.createElement('textarea'), {className: 'alan', value: x.metin, rows: 2, maxLength: 8000,
+        placeholder: 'Ajana gidecek metin'});
+      m.setAttribute('aria-label', 'İstem metni');
+      const sil = Object.assign(document.createElement('button'), {className: 'metin-dugme', type: 'button', textContent: 'Sil'});
+      sil.addEventListener('click', () => { d.remove(); durum.textContent = 'Kaydedilmedi'; });
+      for (const e of [ad, m]) e.addEventListener('input', () => { durum.textContent = 'Kaydedilmedi'; });
+      const sol = document.createElement('div'); sol.className = 'istem-ad'; sol.append(on, ad);
+      d.append(sol, m, sil); il.append(d); return ad;
+    };
+    for (const x of JSON.parse(document.getElementById('istem-veri').textContent)) satir(x);
+    document.getElementById('istem-ekle').addEventListener('click', () => satir().focus());
+    document.getElementById('istem-kaydet').addEventListener('click', async () => {
+      const liste = [...il.children].map(d => ({ad: d.querySelector('input').value, metin: d.querySelector('textarea').value}));
+      hata.textContent = ''; durum.textContent = '';
+      try { const j = await post('/ayarlar/istemler', {istemler: liste}); il.replaceChildren(); j.istemler.forEach(x => satir(x)); durum.textContent = 'Kaydedildi'; }
+      catch (e) { hata.textContent = e.message; }
+    });
+  }
   for (const b of document.querySelectorAll('.anahtar-dugme')) {
     b.addEventListener('click', async () => {
       const yeni = b.getAttribute('aria-checked') !== 'true';
@@ -713,7 +776,7 @@ AYARLAR_JS = r"""(function () {
 })();"""
 
 
-def ayarlar_sayfasi(kok: str, nonce: str, ust: str, oz: dict) -> str:
+def ayarlar_sayfasi(kok: str, nonce: str, ust: str, oz: dict, istemler: list | None = None) -> str:
     import ozellik
     satir = lambda ad, baslik, aciklama: (
         f'<li><div class="ayar-yazi"><strong id="oz-{e(ad)}">{e(baslik)}</strong><p>{e(aciklama)}</p></div>'
@@ -722,6 +785,14 @@ def ayarlar_sayfasi(kok: str, nonce: str, ust: str, oz: dict) -> str:
     temel = ("oturumlar", "pano", "notlar")
     ilk = "".join(satir(*x) for x in ozellik.LISTE if x[0] in temel)
     yeni = "".join(satir(*x) for x in ozellik.LISTE if x[0] not in temel)
+    istem_bolumu = "" if not oz.get("istemler", True) else f"""<h2 class="ayar-bolum">Hazır istemler</h2>
+  <p class="aciklama">Sohbette yazma kutusuna <code>/</code> yazınca bu liste çıkar; seçtiğin istemin metni kutuya
+    gelir. Ad boşluksuz olmalı (ör. <code>log</code>, <code>deploy-kontrol</code>).</p>
+  <div class="istem-liste" id="istem-liste"></div>
+  <div class="dugmeler"><button class="dugme kucuk ikincil" type="button" id="istem-ekle">İstem ekle</button>
+    <button class="dugme kucuk" type="button" id="istem-kaydet">Kaydet</button>
+    <span class="ince-not" id="istem-durum" role="status"></span></div>
+  <script type="application/json" id="istem-veri">{json_gom(istemler or [])}</script>"""
     govde = f"""{ust}
 <main class="sayfa">
   <div class="sayfa-baslik"><h1>Ayarlar</h1></div>
@@ -732,6 +803,7 @@ def ayarlar_sayfasi(kok: str, nonce: str, ust: str, oz: dict) -> str:
   <ul class="ayar-liste">{ilk}</ul>
   <h2 class="ayar-bolum">Özellikler</h2>
   <ul class="ayar-liste">{yeni}</ul>
+  {istem_bolumu}
 </main>
 {NOTLAR_PANELI}"""
     return iskelet("Ayarlar · Webkonsol", govde, nonce, kok,
@@ -771,6 +843,7 @@ RUTIN_JS = r"""(function () {
       const kart = el('article', {class: 'rutin-kart' + (r.acik ? '' : ' kapali')},
         el('div', {class: 'rutin-ust'},
           el('strong', {text: r.ad}), el('span', {class: 'rutin-zaman', text: `${gunMetni(r.gunler)} · ${r.saat}`}),
+          r.sessiz ? el('span', {class: 'rutin-etiket', text: 'yalnız sorun varsa', title: "Sorun yoksa Telegram'a yazmaz"}) : null,
           el('span', {class: 'bosluk'}),
           el('button', {class: 'anahtar-dugme', type: 'button', role: 'switch', 'aria-checked': String(!!r.acik),
             'aria-label': r.acik ? 'Açık' : 'Kapalı', title: r.acik ? 'Rutini durdur' : 'Rutini aç',
@@ -809,6 +882,7 @@ RUTIN_JS = r"""(function () {
     form.elements.metin.value = r ? r.metin : '';
     form.elements.saat.value = r ? r.saat : '09:00';
     form.elements.dizin.value = r ? r.dizin : '/root';
+    form.elements.bildirim.value = r && r.sessiz ? 'sorun' : 'her';
     gunleriYaz(r ? r.gunler : [0, 1, 2, 3, 4, 5, 6]);
     $('#form-baslik').textContent = r ? 'Rutini düzenle' : 'Yeni rutin';
     form.elements.ad.focus();
@@ -819,6 +893,7 @@ RUTIN_JS = r"""(function () {
     e.preventDefault();
     const f = form.elements, eski = rutinler.find(x => String(x.id) === f.id.value);
     const r = {ad: f.ad.value, metin: f.metin.value, saat: f.saat.value, dizin: f.dizin.value, acik: eski ? eski.acik : true,
+      sessiz: f.bildirim.value === 'sorun',
       gunler: gunDugmeleri.map((b, i) => b.getAttribute('aria-pressed') === 'true' ? i : -1).filter(i => i >= 0)};
     if (f.id.value) r.id = +f.id.value;
     hata.textContent = '';
@@ -856,6 +931,10 @@ def rutinler_sayfasi(kok: str, nonce: str, ust: str, dizinler: list[str]) -> str
         <button class="metin-dugme" type="button" data-gunler="[0,1,2,3,4,5,6]">Her gün</button>
         <button class="metin-dugme" type="button" data-gunler="[0,1,2,3,4]">Hafta içi</button>
         <button class="metin-dugme" type="button" data-gunler="[5,6]">Hafta sonu</button></div></div>
+    <label>Telegram bildirimi<select class="alan" name="bildirim">
+      <option value="her">Her zaman haber ver</option>
+      <option value="sorun">Yalnız sorun varsa haber ver</option></select>
+      <span class="ince-not">Sorun yoksa Telegram'a yazmaz; sonuç her durumda sohbette durur.</span></label>
     <div class="dugmeler"><button class="dugme kucuk" type="submit">Kaydet</button>
       <button class="dugme kucuk ikincil" type="button" id="form-vazgec">Vazgeç</button></div>
     <p class="hata" id="form-hata" role="alert"></p>

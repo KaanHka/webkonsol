@@ -190,7 +190,8 @@ class Sunucu(ThreadingHTTPServer):
         """Rutini şimdi çalıştırır: yeni sohbet açar, görevi gönderir. Dönen: sohbet özeti."""
         an = an or rutin.simdi()
         try:
-            s = self.sohbet.olustur(f"⏰ {r['ad']} · {an.strftime('%d.%m %H:%M')}", r["dizin"], kaynak="rutin")
+            s = self.sohbet.olustur(f"⏰ {r['ad']} · {an.strftime('%d.%m %H:%M')}", r["dizin"], kaynak="rutin",
+                                    ek={"sessiz": True} if r.get("sessiz") else None)
             self.sohbet.gonder(s["id"], rutin.gorev_metni(r), kaynak="rutin")
         except sohbet.SohbetHatasi as hata:
             rutin.isaretle(self.rutin_yolu, r["id"], rutin.anahtar(an), None, str(hata))
@@ -594,7 +595,18 @@ class Istek(BaseHTTPRequestHandler):
                             + " ".join(f"{k}={'açık' if v else 'kapalı'}" for k, v in degisen.items()))
                 return self._json(200, {"tamam": True, "ozellikler": ozellik.oku(sv.ayar.oku())})
             nonce = os.urandom(12).hex()
-            return self._html(200, arayuz.ayarlar_sayfasi(kok, nonce, self._ust(), self.oz), nonce)
+            return self._html(200, arayuz.ayarlar_sayfasi(kok, nonce, self._ust(), self.oz,
+                                                          sv.ayar.oku().get("istemler") or []), nonce)
+        if alt == "/ayarlar/istemler" and yontem == "POST" and self.oz["istemler"]:
+            veri = self._json_govde()
+            if veri is None:
+                return self._json(400, {"tamam": False, "hata": "application/json gerekli"})
+            try:
+                istemler = ozellik.istemleri_temizle(veri.get("istemler"))
+            except ValueError as hata:
+                return self._json(400, {"tamam": False, "hata": str(hata)})
+            sv.ayar.degistir(lambda a: a.update(istemler=istemler))
+            return self._json(200, {"tamam": True, "istemler": istemler})
         if alt == "/sunucu/durum" and self.oz["sunucu"]:
             return self._json(200, sv.izleyici.durum())
         if (alt == "/rutinler" or alt.startswith("/rutinler/")) and self.oz["rutinler"]:
@@ -728,6 +740,9 @@ class Istek(BaseHTTPRequestHandler):
                     yeni, sonuc = pano.kart_guncelle(veri["id"], alanlar, yazan, y)
                 else:
                     yeni, sonuc = pano.kart_ekle(alanlar, yazan, y)
+                    bagli = self.server.sohbet.sohbetler.get(str(veri.get("sohbet") or ""))
+                    if bagli and (bagli.get("hesap") or None) == uye:   # sohbetteki mesajdan açılan kart o sohbete bağlanır
+                        yeni, sonuc = pano.sohbete_bagla(sonuc["id"], bagli["id"], yazan, y)
             elif islem == "kart/sil":
                 yeni, sonuc = pano.kart_sil(veri.get("id"), yazan, y)
             elif islem == "karar":
@@ -1042,7 +1057,8 @@ class Istek(BaseHTTPRequestHandler):
                         return self._json(200, {"tamam": True})
                     elif islem == "duzenle":
                         sahibi = yon.sohbetler[sid].get("hesap")
-                        alanlar = {k: str(veri[k] or "") for k in ("ad", "screen") if k in veri and not (k == "screen" and sahibi)}
+                        alanlar = {k: str(veri[k] or "") for k in ("ad", "screen", "model", "efor")
+                                   if k in veri and not (k == "screen" and sahibi)}
                         if "kart" in veri:
                             alanlar["kart"] = self._kart_no(veri["kart"], sahibi)
                         yon.duzenle(sid, alanlar)
@@ -1053,6 +1069,12 @@ class Istek(BaseHTTPRequestHandler):
                 sid = parca[3]
                 if len(parca) == 4:
                     return self._json(200, yon.getir(sid))
+                if len(parca) == 5 and parca[4] == "disa":          # konuşmayı Markdown olarak indir
+                    s = yon.getir(sid)
+                    ad = re.sub(r"[^\w.-]+", "-", s["ad"]).strip("-")[:60] or "sohbet"
+                    return self._gonder(200, yon.disa_aktar(sid).encode(), "text/markdown; charset=utf-8",
+                                        (("Content-Security-Policy", "default-src 'none'; sandbox"),
+                                         ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(ad + ".md", safe=""))))
                 if len(parca) == 6 and parca[4] == "gorsel":
                     yol = yon.gorsel_yolu(sid, unquote(parca[5]))
                     goster = (parse_qs(sorgu).get("goster") or [""])[0] == "1"
@@ -1121,6 +1143,10 @@ class Istek(BaseHTTPRequestHandler):
         sayfa = (sablon.replace("__STIL__", arayuz.STIL)
                  .replace("__UST__", self._ust())
                  .replace("__OZELLIK__", arayuz.json_gom(self.oz))
+                 .replace("__VARSAYILAN__", arayuz.json_gom({"model": sohbet.varsayilan_model(
+                     hesap.ev(self.uye) if self.uye else None)}))
+                 .replace("__ISTEMLER__", arayuz.json_gom(self.server.ayar.oku().get("istemler") or []
+                                                          if not self.uye and self.oz["istemler"] else []))
                  .replace("__ORTAK_JS__", arayuz.ORTAK_JS)
                  .replace("__NOTLAR_JS__", arayuz.NOTLAR_JS)
                  .replace("__NOTLAR__", arayuz.NOTLAR_PANELI)
