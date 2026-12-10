@@ -197,7 +197,7 @@ class TelegramTest(unittest.TestCase):
         self.bot.pano_olaylarini_isle(yol)
         metinler = [m["text"] for m in self.bot.mesajlar()]
         self.assertEqual(len(metinler), 3, metinler)
-        self.assertIn("Claude karar soruyor", metinler[0])
+        self.assertIn("Ajan karar soruyor", metinler[0])
         self.assertIn("<b>ilerleme</b>", metinler[1])
         self.assertIn("→ Test", metinler[2])
         self.assertFalse(any("eski olay" in m or "Kullanıcının" in m for m in metinler))
@@ -269,7 +269,7 @@ class TelegramTest(unittest.TestCase):
         self.eslestir()
         _, k = pano.kart_ekle({"proje": "analiz", "baslik": "ilk 11"}, "yonetici (web)")
         self.bot.isle(guncelleme(f"/gonder {k['id']}"))
-        self.assertIn("Claude'a gönderildi", self.bot.mesajlar()[0]["text"])
+        self.assertIn("ajana gönderildi", self.bot.mesajlar()[0]["text"])
         sid = self.bot.ayar["aktif_sohbet"]
         self.assertEqual(self.sv.sohbet.getir(sid)["kart"], k["id"])
         self.assertTrue(self.bekle(lambda: len(self.bot.mesajlar()) >= 2))     # yanıt bota döndü
@@ -321,8 +321,8 @@ class TelegramTest(unittest.TestCase):
         s = self.sv.sohbet.olustur("Web", "/tmp")
         self.sv.sohbet.gonder(s["id"], "yavaş", "web")
         self.bot.isle(geri_cagri(f"c:{s['id']}"))
-        self.assertRegex(self.bot.mesajlar()[-1]["text"], r"Claude çalışıyor, \d+ sn")
-        self.assertIn("Claude çalışıyor", self.bot.mesajlar()[-1]["text"])
+        self.assertRegex(self.bot.mesajlar()[-1]["text"], r"Ajan çalışıyor, \d+ sn")
+        self.assertIn("Ajan çalışıyor", self.bot.mesajlar()[-1]["text"])
         self.assertTrue(self.bekle(lambda: "Bitti:" in self.bot.mesajlar()[-1]["text"]))
         self.assertRegex(self.bot.mesajlar()[-1]["text"], r"1 araç · \d+ sn")
 

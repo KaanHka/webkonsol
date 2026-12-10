@@ -68,7 +68,10 @@ button,input,textarea{font:inherit;color:inherit}
 .ayrim{border:0;border-top:1px solid var(--cizgi);margin:6px 0}
 
 .ust{height:52px;display:flex;align-items:center;gap:20px;padding:0 24px;border-bottom:1px solid var(--cizgi)}
-.ust nav{margin-left:auto;display:flex;align-items:center;gap:20px;color:var(--soluk)}
+.ust nav{margin-left:auto;display:flex;align-items:center;gap:20px;color:var(--soluk);min-width:0;overflow-x:auto;
+  scrollbar-width:none;white-space:nowrap}
+.ust nav::-webkit-scrollbar{display:none}
+.ust .marka{flex:none}
 .ust nav a:hover,.metin-dugme:hover{color:var(--yazi)}
 .metin-dugme{background:none;border:0;padding:0;color:var(--soluk);cursor:pointer}
 .metin-dugme.uyari{color:var(--hata)}
@@ -112,7 +115,7 @@ table.liste{width:100%;border-collapse:collapse}
 .mesaj p{color:var(--soluk);margin:0 0 20px}
 .mesaj a{color:var(--yazi);border-bottom:1px solid var(--cizgi2)}
 @media (max-width:560px){
-  .ust{padding:0 16px}.sayfa{padding:24px 16px 48px}
+  .ust{padding:0 16px;gap:14px}.ust nav{gap:16px}.sayfa{padding:24px 16px 48px}
   .liste .gizle-dar{display:none}
 }
 
@@ -141,6 +144,54 @@ table.liste{width:100%;border-collapse:collapse}
 .notlar textarea:focus{border-color:var(--odak)}
 .notlar .ipucu{color:var(--ince);font-size:11.5px;margin:6px 0 0}
 @media (max-width:768px){.notlar,#notlar-ac{display:none!important}}
+
+.sunucu-durum{display:inline-flex;gap:12px;font-size:12px;color:var(--soluk);font-variant-numeric:tabular-nums;
+  padding:3px 10px;border:1px solid var(--cizgi);border-radius:999px;white-space:nowrap}
+.sunucu-durum span{display:inline-flex;align-items:center;gap:5px}
+.sunucu-durum i{width:6px;height:6px;border-radius:50%;background:var(--iyi);display:inline-block}
+.sunucu-durum .orta i{background:#d29922}.sunucu-durum .yuksek i{background:var(--hata)}
+.sunucu-durum .yuksek{color:var(--hata)}
+@media (max-width:860px){.sunucu-durum .gizle-dar{display:none}}
+@media (max-width:560px){.sunucu-durum{display:none!important}}
+
+.ayar-liste{list-style:none;margin:0;padding:0;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey)}
+.ayar-liste li{display:flex;gap:16px;align-items:center;padding:14px 16px;border-top:1px solid var(--cizgi)}
+.ayar-liste li:first-child{border-top:0}
+.ayar-liste .ayar-yazi{flex:1;min-width:0}
+.ayar-liste strong{display:block;font-weight:550}
+.ayar-liste p{margin:2px 0 0;color:var(--soluk);font-size:13px}
+.anahtar-dugme{position:relative;flex:none;width:40px;height:23px;border-radius:999px;border:0;background:var(--cizgi2);
+  cursor:pointer;transition:background .15s}
+.anahtar-dugme::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;
+  background:#fff;transition:transform .15s}
+.anahtar-dugme[aria-checked="true"]{background:var(--iyi)}
+.anahtar-dugme[aria-checked="true"]::after{transform:translateX(17px)}
+.anahtar-dugme:disabled{opacity:.5;cursor:default}
+.ayar-bolum{font-size:12px;color:var(--ince);text-transform:uppercase;letter-spacing:.06em;margin:28px 0 10px}
+
+.rutin-kart{border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);padding:14px 16px;margin:0 0 12px}
+.rutin-kart.kapali{opacity:.6}
+.rutin-ust{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rutin-ust strong{font-weight:600;font-size:15px}
+.rutin-zaman{font-family:var(--mono);font-size:12.5px;color:var(--yazi);background:var(--yuzey2);border-radius:6px;padding:2px 8px}
+.rutin-ust .bosluk{flex:1}
+.rutin-metin{margin:8px 0 6px;color:var(--soluk);white-space:pre-wrap;word-break:break-word;font-size:13.5px;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rutin-alt{display:flex;gap:14px;flex-wrap:wrap;color:var(--ince);font-size:12.5px}
+.rutin-alt a{color:var(--soluk);border-bottom:1px solid var(--cizgi2)}
+.rutin-alt .uyari{color:var(--hata)}
+.rutin-form{display:grid;gap:12px;border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);padding:16px;margin:0 0 18px}
+.rutin-form[hidden]{display:none}
+.rutin-form label{display:grid;gap:5px;font-size:12.5px;color:var(--soluk)}
+.rutin-form textarea.alan{height:auto;min-height:96px;padding:9px 11px;resize:vertical;line-height:1.45}
+.rutin-form .satir{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.rutin-form .satir > label{flex:1;min-width:140px}
+.gun-sec{display:flex;gap:6px;flex-wrap:wrap}
+.gun-sec button{height:32px;min-width:42px;border-radius:7px;border:1px solid var(--cizgi2);background:transparent;
+  color:var(--soluk);cursor:pointer;font-size:13px}
+.gun-sec button[aria-pressed="true"]{background:var(--dugme);color:var(--dugme-yazi);border-color:var(--dugme)}
+.gun-hizli{display:flex;gap:14px;font-size:12.5px}
+.rutin-form .dugmeler{display:flex;gap:8px}
 """
 
 
@@ -226,9 +277,10 @@ Bu bağlantı tek kullanımlıktır.</p>
     return iskelet(f"{baslik} · Webkonsol", govde, nonce, kok)
 
 
-def mesaj_sayfasi(kok: str, nonce: str, baslik: str, metin: str, *, oturumlu: bool = False) -> str:
-    bag = (f'<a href="{e(kok)}/">Oturumlara dön</a>' if oturumlu else f'<a href="{e(kok)}/giris">Giriş sayfası</a>')
-    govde = f"""{ust_cubuk(kok) if oturumlu else ''}
+def mesaj_sayfasi(kok: str, nonce: str, baslik: str, metin: str, *, oturumlu: bool = False,
+                  oz: dict | None = None, yonetici: bool = False) -> str:
+    bag = (f'<a href="{e(kok)}/sohbet">Sohbete dön</a>' if oturumlu else f'<a href="{e(kok)}/giris">Giriş sayfası</a>')
+    govde = f"""{ust_cubuk(kok, oz=oz, yonetici=yonetici) if oturumlu else ''}
 <main class="sayfa"><div class="mesaj"><h1>{e(baslik)}</h1><p>{e(metin)}</p>{bag}</div></main>"""
     return iskelet(f"{baslik} · Webkonsol", govde, nonce, kok)
 
@@ -238,12 +290,21 @@ def mesaj_sayfasi(kok: str, nonce: str, baslik: str, metin: str, *, oturumlu: bo
 PANO_VAR = True       # Pano (proje/karar panosu): pano.py + pano_arayuz.html
 
 
-def ust_cubuk(kok: str, *, notlar: bool = False) -> str:
-    notlar_dugme = '<button class="metin-dugme" id="notlar-ac" type="button">Notlar</button>' if notlar else ""
-    pano = f'<a href="{e(kok)}/pano">Pano</a>' if PANO_VAR else ""
+def ust_cubuk(kok: str, *, notlar: bool = False, oz: dict | None = None, yonetici: bool = False) -> str:
+    """oz: ozellik.oku() sonucu (None: hepsi açık). Ayarlar ve sunucu göstergesi yalnız yöneticide."""
+    acik = lambda ad: oz is None or oz.get(ad, True)
+    notlar_dugme = ('<button class="metin-dugme" id="notlar-ac" type="button">Notlar</button>'
+                    if notlar and acik("notlar") else "")
+    oturumlar = f'<a href="{e(kok)}/">Oturumlar</a>' if acik("oturumlar") else ""
+    pano = f'<a href="{e(kok)}/pano">Pano</a>' if PANO_VAR and acik("pano") else ""
+    rutin = f'<a href="{e(kok)}/rutinler">Rutinler</a>' if yonetici and acik("rutinler") else ""
+    ayarlar = f'<a href="{e(kok)}/ayarlar">Ayarlar</a>' if yonetici else ""
+    durum = ('<span class="sunucu-durum" id="sunucu-durum" hidden aria-label="Sunucu durumu"></span>'
+             if yonetici and acik("sunucu") else "")
+    marka = f"{e(kok)}/" if acik("oturumlar") else f"{e(kok)}/sohbet"
     return f"""<header class="ust">
-<a class="marka" href="{e(kok)}/">Webkonsol</a>
-<nav><a href="{e(kok)}/">Oturumlar</a><a href="{e(kok)}/sohbet">Sohbet</a>{pano}{notlar_dugme}<a href="{e(kok)}/cikis">Çıkış</a></nav>
+<a class="marka" href="{marka}">Webkonsol</a>{durum}
+<nav>{oturumlar}<a href="{e(kok)}/sohbet">Sohbet</a>{pano}{rutin}{notlar_dugme}{ayarlar}<a href="{e(kok)}/cikis">Çıkış</a></nav>
 </header>"""
 
 
@@ -456,9 +517,10 @@ TERMINAL_JS = r"""(function () {
 })();"""
 
 
-def liste_sayfasi(kok: str, nonce: str, oturumlar: list[dict], dizinler: list[str] | None = None) -> str:
+def liste_sayfasi(kok: str, nonce: str, oturumlar: list[dict], dizinler: list[str] | None = None, *,
+                  oz: dict | None = None, yonetici: bool = False) -> str:
     secenekler = "".join(f'<option value="{e(d)}">' for d in (dizinler or []))
-    govde = f"""{ust_cubuk(kok, notlar=True)}
+    govde = f"""{ust_cubuk(kok, notlar=True, oz=oz, yonetici=yonetici)}
 <main class="sayfa">
   <div class="sayfa-baslik"><h1>Oturumlar</h1><span class="sayac" id="sayac">{len(oturumlar)}</span>
     <span class="bosluk"></span><button class="dugme kucuk ikincil" id="yeni-ac" type="button">Yeni oturum</button></div>
@@ -466,7 +528,7 @@ def liste_sayfasi(kok: str, nonce: str, oturumlar: list[dict], dizinler: list[st
     <label>Ad<input class="alan ad mono" name="ad" maxlength="64" placeholder="ör. deneme" required
       spellcheck="false" autocapitalize="none"></label>
     <label>Başlangıç<select class="alan" name="baslangic"><option value="kabuk">Kabuk</option>
-      <option value="claude">Claude</option></select></label>
+      <option value="claude">Ajan</option></select></label>
     <label>Dizin<input class="alan dizin mono" name="dizin" placeholder="/root" list="dizinler" spellcheck="false"
       autocapitalize="none"></label>
     <datalist id="dizinler">{secenekler}</datalist>
@@ -579,13 +641,13 @@ FARE_JS = r"""(function () {
 })();"""
 
 
-def terminal_sayfasi(kok: str, nonce: str, hedef: str, ad: str) -> str:
+def terminal_sayfasi(kok: str, nonce: str, hedef: str, ad: str, *, notlar: bool = True) -> str:
     from urllib.parse import quote
     govde = f"""<header class="tbar">
 <a href="{e(kok)}/">← Oturumlar</a><span class="ayrac">/</span><span class="oturum-adi">{e(ad)}</span>
 <span class="bosluk"></span>
 <button class="metin-dugme" id="oturum-kapat" type="button">Oturumu kapat</button>
-<button class="metin-dugme" id="notlar-ac" type="button">Notlar</button>
+{'<button class="metin-dugme" id="notlar-ac" type="button">Notlar</button>' if notlar else ''}
 </header>
 <iframe id="terminal" src="{e(kok)}/t/?arg={e(quote(hedef, safe=''))}" title="Terminal: {e(ad)}"
   allow="clipboard-read; clipboard-write"></iframe>
@@ -594,3 +656,214 @@ def terminal_sayfasi(kok: str, nonce: str, hedef: str, ad: str) -> str:
                     betikler=betik(nonce, ORTAK_JS) + betik(nonce, FARE_JS) + betik(nonce, TERMINAL_JS)
                     + betik(nonce, NOTLAR_JS))
     return sayfa.replace(f'data-kok="{e(kok)}"', f'data-kok="{e(kok)}" data-oturum="{e(ad)}"', 1)
+
+
+# ---------------------------------------------------------------- sunucu durumu (üst çubuk, yalnız yönetici)
+
+DURUM_JS = r"""(function () {
+  const yer = document.getElementById('sunucu-durum');
+  if (!yer) return;
+  const KOK = document.body.dataset.kok;
+  const gb = b => (b / 2 ** 30).toFixed(b >= 100 * 2 ** 30 ? 0 : 1) + ' GB';
+  const sinif = y => y >= 90 ? 'yuksek' : y >= 75 ? 'orta' : '';
+  function parca(ad, yuzde, baslik, dar) {
+    const s = document.createElement('span');
+    s.className = [sinif(yuzde), dar ? 'gizle-dar' : ''].join(' ').trim();
+    s.title = baslik;
+    s.append(document.createElement('i'), `${ad} %${Math.round(yuzde)}`);
+    return s;
+  }
+  async function yenile() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(KOK + '/sunucu/durum', {cache: 'no-store'});
+      if (!r.ok) { yer.hidden = true; return; }
+      const d = await r.json(), p = [];
+      if (d.cpu !== null && d.cpu !== undefined) p.push(parca('CPU', d.cpu, `CPU %${d.cpu} · yük ${(d.yuk || []).join(' / ')} · ${d.cekirdek} çekirdek`, true));
+      if (d.bellek) p.push(parca('RAM', d.bellek.yuzde, `Bellek ${gb(d.bellek.kullanilan)} / ${gb(d.bellek.toplam)}`, true));
+      if (d.disk) p.push(parca('Disk', d.disk.yuzde, `Disk ${gb(d.disk.kullanilan)} / ${gb(d.disk.toplam)} · ${gb(d.disk.bos)} boş`));
+      yer.replaceChildren(...p);
+      yer.hidden = !p.length;
+    } catch (e) { /* ağ kesintisi: eski değer kalsın */ }
+  }
+  yenile();
+  setInterval(yenile, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) yenile(); });
+})();"""
+NOTLAR_JS = NOTLAR_JS + "\n" + DURUM_JS
+
+
+# ---------------------------------------------------------------- Ayarlar (yalnız yönetici)
+
+AYARLAR_JS = r"""(function () {
+  const {post} = window.wk;
+  const hata = document.getElementById('ayar-hata');
+  for (const b of document.querySelectorAll('.anahtar-dugme')) {
+    b.addEventListener('click', async () => {
+      const yeni = b.getAttribute('aria-checked') !== 'true';
+      b.disabled = true; hata.textContent = '';
+      try {
+        await post('/ayarlar', {ozellikler: {[b.dataset.ad]: yeni}});
+        b.setAttribute('aria-checked', String(yeni));
+        setTimeout(() => location.reload(), 250);           // menü ve gösterge yeni ayarla çizilsin
+      } catch (e) { hata.textContent = e.message; }
+      b.disabled = false;
+    });
+  }
+})();"""
+
+
+def ayarlar_sayfasi(kok: str, nonce: str, ust: str, oz: dict) -> str:
+    import ozellik
+    satir = lambda ad, baslik, aciklama: (
+        f'<li><div class="ayar-yazi"><strong id="oz-{e(ad)}">{e(baslik)}</strong><p>{e(aciklama)}</p></div>'
+        f'<button class="anahtar-dugme" type="button" role="switch" aria-checked="{str(oz.get(ad, True)).lower()}" '
+        f'aria-labelledby="oz-{e(ad)}" data-ad="{e(ad)}"></button></li>')
+    temel = ("oturumlar", "pano", "notlar")
+    ilk = "".join(satir(*x) for x in ozellik.LISTE if x[0] in temel)
+    yeni = "".join(satir(*x) for x in ozellik.LISTE if x[0] not in temel)
+    govde = f"""{ust}
+<main class="sayfa">
+  <div class="sayfa-baslik"><h1>Ayarlar</h1></div>
+  <p class="aciklama">Kapattığın bölüm menüden kalkar ve bütün hesaplar için kapanır. Sohbet her zaman açıktır.
+    Veriler silinmez; yeniden açınca kaldığı yerden gelir.</p>
+  <p class="hata" id="ayar-hata" role="alert"></p>
+  <h2 class="ayar-bolum">Bölümler</h2>
+  <ul class="ayar-liste">{ilk}</ul>
+  <h2 class="ayar-bolum">Özellikler</h2>
+  <ul class="ayar-liste">{yeni}</ul>
+</main>
+{NOTLAR_PANELI}"""
+    return iskelet("Ayarlar · Webkonsol", govde, nonce, kok,
+                   betikler=betik(nonce, ORTAK_JS) + betik(nonce, AYARLAR_JS) + betik(nonce, NOTLAR_JS))
+
+
+# ---------------------------------------------------------------- Rutinler (zamanlanmış işler, yalnız yönetici)
+
+RUTIN_JS = r"""(function () {
+  const {KOK, post, ikiTik} = window.wk;
+  const $ = s => document.querySelector(s);
+  const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  const form = $('#rutin-form'), liste = $('#rutin-liste'), hata = $('#rutin-hata');
+  let rutinler = [];
+  function el(etiket, ozellik, ...cocuk) {
+    const e = document.createElement(etiket);
+    for (const [k, v] of Object.entries(ozellik || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of cocuk.flat()) if (c !== null && c !== undefined && c !== false) e.append(c);
+    return e;
+  }
+  function gunMetni(g) {
+    const k = g.join(',');
+    return g.length === 7 ? 'Her gün' : k === '0,1,2,3,4' ? 'Hafta içi' : k === '5,6' ? 'Hafta sonu' : g.map(i => GUN[i]).join(', ');
+  }
+  const tarih = iso => iso ? new Date(iso).toLocaleString('tr-TR', {timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+  function ciz() {
+    liste.replaceChildren();
+    $('#rutin-bos').hidden = rutinler.length > 0;
+    $('#sayac').textContent = rutinler.length;
+    for (const r of rutinler) {
+      const calistir = el('button', {class: 'metin-dugme', type: 'button', text: 'Şimdi çalıştır'});
+      const sil = el('button', {class: 'metin-dugme', type: 'button', text: 'Sil'});
+      const kart = el('article', {class: 'rutin-kart' + (r.acik ? '' : ' kapali')},
+        el('div', {class: 'rutin-ust'},
+          el('strong', {text: r.ad}), el('span', {class: 'rutin-zaman', text: `${gunMetni(r.gunler)} · ${r.saat}`}),
+          el('span', {class: 'bosluk'}),
+          el('button', {class: 'anahtar-dugme', type: 'button', role: 'switch', 'aria-checked': String(!!r.acik),
+            'aria-label': r.acik ? 'Açık' : 'Kapalı', title: r.acik ? 'Rutini durdur' : 'Rutini aç',
+            onclick: () => kaydet({...r, acik: !r.acik})}),
+          el('button', {class: 'metin-dugme', type: 'button', text: 'Düzenle', onclick: () => ac(r)}), calistir, sil),
+        el('p', {class: 'rutin-metin', text: r.metin}),
+        el('div', {class: 'rutin-alt'}, el('span', {class: 'mono', text: r.dizin}),
+          r.son_zaman ? el('span', {}, 'Son: ' + tarih(r.son_zaman) + ' ',
+            r.son_sohbet ? el('a', {href: `${KOK}/sohbet#${r.son_sohbet}`, text: 'sohbeti aç'}) : null) : el('span', {text: 'Henüz çalışmadı'}),
+          r.son_hata ? el('span', {class: 'uyari', text: r.son_hata}) : null));
+      ikiTik(calistir, 'Başlatılsın mı?', async () => {
+        const j = await post('/rutinler/calistir', {id: r.id}); rutinler = j.rutinler; ciz();
+      }, null, m => { hata.textContent = m; });
+      ikiTik(sil, 'Silinsin mi?', async () => { const j = await post('/rutinler/sil', {id: r.id}); rutinler = j.rutinler; ciz(); },
+        null, m => { hata.textContent = m; });
+      liste.append(kart);
+    }
+  }
+  async function yukle() {
+    const r = await fetch(KOK + '/rutinler/liste', {cache: 'no-store'});
+    if (r.ok) { rutinler = (await r.json()).rutinler; ciz(); }
+  }
+  async function kaydet(r) {
+    hata.textContent = '';
+    try { const j = await post('/rutinler/kaydet', r); rutinler = j.rutinler; ciz(); return true; }
+    catch (e) { hata.textContent = e.message; return false; }
+  }
+  const gunDugmeleri = [...form.querySelectorAll('.gun-sec button')];
+  const gunleriYaz = g => gunDugmeleri.forEach((b, i) => b.setAttribute('aria-pressed', String(g.includes(i))));
+  gunDugmeleri.forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))));
+  form.querySelectorAll('[data-gunler]').forEach(b => b.addEventListener('click', () => gunleriYaz(JSON.parse(b.dataset.gunler))));
+  function ac(r) {
+    form.hidden = false; $('#form-hata').textContent = '';
+    form.elements.id.value = r ? r.id : '';
+    form.elements.ad.value = r ? r.ad : '';
+    form.elements.metin.value = r ? r.metin : '';
+    form.elements.saat.value = r ? r.saat : '09:00';
+    form.elements.dizin.value = r ? r.dizin : '/root';
+    gunleriYaz(r ? r.gunler : [0, 1, 2, 3, 4, 5, 6]);
+    $('#form-baslik').textContent = r ? 'Rutini düzenle' : 'Yeni rutin';
+    form.elements.ad.focus();
+  }
+  $('#yeni-rutin').addEventListener('click', () => ac(null));
+  $('#form-vazgec').addEventListener('click', () => { form.hidden = true; });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = form.elements, eski = rutinler.find(x => String(x.id) === f.id.value);
+    const r = {ad: f.ad.value, metin: f.metin.value, saat: f.saat.value, dizin: f.dizin.value, acik: eski ? eski.acik : true,
+      gunler: gunDugmeleri.map((b, i) => b.getAttribute('aria-pressed') === 'true' ? i : -1).filter(i => i >= 0)};
+    if (f.id.value) r.id = +f.id.value;
+    hata.textContent = '';
+    try { const j = await post('/rutinler/kaydet', r); rutinler = j.rutinler; ciz(); form.hidden = true; }
+    catch (err) { $('#form-hata').textContent = err.message; }
+  });
+  yukle();
+  setInterval(yukle, 30000);
+})();"""
+
+
+def rutinler_sayfasi(kok: str, nonce: str, ust: str, dizinler: list[str]) -> str:
+    secenekler = "".join(f'<option value="{e(d)}">' for d in dizinler)
+    gunler = "".join(f'<button type="button" aria-pressed="true">{g}</button>'
+                     for g in ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"))
+    govde = f"""{ust}
+<main class="sayfa">
+  <div class="sayfa-baslik"><h1>Rutinler</h1><span class="sayac" id="sayac">0</span><span class="bosluk"></span>
+    <button class="dugme kucuk ikincil" id="yeni-rutin" type="button">Yeni rutin</button></div>
+  <p class="aciklama">Seçtiğin gün ve saatte görev ajana gider; her çalıştırma kendi sohbetini açar, sonuç
+    Telegram'a da gelir. Saatler Türkiye saatidir. Sunucu kapalıyken kaçan çalıştırma sonradan yapılmaz.</p>
+  <form class="rutin-form" id="rutin-form" hidden autocomplete="off">
+    <strong id="form-baslik">Yeni rutin</strong>
+    <input type="hidden" name="id">
+    <label>Ad<input class="alan" name="ad" maxlength="80" placeholder="ör. Sabah log kontrolü" required></label>
+    <label>Ajana gidecek görev<textarea class="alan" name="metin" maxlength="8000" required
+      placeholder="ör. Son 24 saatin nginx hata loglarına bak, tekrar eden hata varsa nedenini ve önerini yaz."></textarea></label>
+    <div class="satir">
+      <label>Saat<input class="alan mono" name="saat" type="time" required value="09:00"></label>
+      <label>Dizin<input class="alan mono" name="dizin" list="dizinler" value="/root" spellcheck="false" autocapitalize="none"></label>
+    </div>
+    <datalist id="dizinler">{secenekler}</datalist>
+    <div><div class="gun-sec">{gunler}</div>
+      <div class="gun-hizli ince-not" style="margin-top:8px">
+        <button class="metin-dugme" type="button" data-gunler="[0,1,2,3,4,5,6]">Her gün</button>
+        <button class="metin-dugme" type="button" data-gunler="[0,1,2,3,4]">Hafta içi</button>
+        <button class="metin-dugme" type="button" data-gunler="[5,6]">Hafta sonu</button></div></div>
+    <div class="dugmeler"><button class="dugme kucuk" type="submit">Kaydet</button>
+      <button class="dugme kucuk ikincil" type="button" id="form-vazgec">Vazgeç</button></div>
+    <p class="hata" id="form-hata" role="alert"></p>
+  </form>
+  <p class="hata" id="rutin-hata" role="alert"></p>
+  <div id="rutin-liste"></div>
+  <p class="bos" id="rutin-bos" hidden>Henüz rutin yok. “Yeni rutin” ile ilkini kur.</p>
+</main>
+{NOTLAR_PANELI}"""
+    return iskelet("Rutinler · Webkonsol", govde, nonce, kok,
+                   betikler=betik(nonce, ORTAK_JS) + betik(nonce, RUTIN_JS) + betik(nonce, NOTLAR_JS))

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import fcntl
+import difflib
 import json
 import os
 import queue
@@ -65,17 +66,20 @@ PANO_KURALI = (
     "dış engel varsa beklemede. Önemli adımlarda `pano not <no> …`. Soru yanıtlamak ve sohbet için kart açma.")
 SCREEN_NOTU = ("Bu konuşma webkonsol'daki bir sohbetin screen'de açılmış hâli; kullanıcı buradan da web'den de yazabilir. "
                + PANO_KURALI + " " + HAFIZA_KURALI)
-SISTEM_NOTU = (
+SISTEM_GIRISI = (
     "Bu konuşma webkonsol'un Sohbet sayfasından ya da Telegram botundan yürütülüyor: kullanıcı terminali görmüyor, "
     "yalnız senin yazdığın metni ve çalıştırdığın araçların kısa özetini görüyor. Yanıtları kısa ve sohbet "
     "biçiminde yaz; kullanıcıdan bir karar ya da onay gerekiyorsa bunu açıkça sor ve yanıtını bekle. Bir işlem izin "
-    "denetimine takılırsa ne olduğunu ve neden gerektiğini söyle. " + PANO_KURALI + " " + HAFIZA_KURALI)
+    "denetimine takılırsa ne olduğunu ve neden gerektiğini söyle. Birbirinden bağımsız, uzun ya da çok dosya "
+    "taraması gereken işleri Agent aracıyla alt ajanlara verebilir, gerekirse birden çoğunu aynı anda "
+    "çalıştırabilirsin; adımları sohbette Agent satırının altında görünür. ")
 DOSYA_KURALI = (
     "Kullanıcıya dosya vermen gerekirse (PDF, sunum, Word, Excel, metin ya da görsel) dosyayı oluştur ve yanıtında "
     "ayrı bir satıra `[[dosya: /mutlak/yol]]` yaz; sohbette indirme kartı olur, Telegram'dan gelen işte belge olarak "
     "da gider. Türler: pdf, docx, xlsx, pptx, odt, ods, odp, rtf, txt, md, csv, json, png, jpg, gif, webp; en çok 20 MB, "
     "makrolu Office olmaz. Kullanıcı sunucudaki yolları göremez, dosyayı ancak böyle alır.")
-SISTEM_NOTU += " " + DOSYA_KURALI
+SISTEM_NOTU = SISTEM_GIRISI + PANO_KURALI + " " + HAFIZA_KURALI + " " + DOSYA_KURALI
+SISTEM_NOTU_PANOSUZ = SISTEM_GIRISI + HAFIZA_KURALI + " " + DOSYA_KURALI   # Pano kapalı ya da rutin
 # Claude yanıtı bitirirken Pano ve hafıza güncel mi diye bakılır (pano.tur_sonu); eksikse bir kez geri çevrilir.
 KANCALAR = json.dumps({"hooks": {"Stop": [{"hooks": [{
     "type": "command", "command": f"/usr/bin/python3 {shlex.quote(str(Path(__file__).resolve().with_name('pano.py')))} tur-sonu",
@@ -84,6 +88,14 @@ KANCALAR = json.dumps({"hooks": {"Stop": [{"hooks": [{
 
 def simdi_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+_KATLA = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+
+
+def katla(metin: str) -> str:
+    """Aramada Türkçe harf ve büyük/küçük farkını kaldırır (uzunluk korunur: konumlar asıl metinle aynı)."""
+    return metin.replace("İ", "i").replace("I", "ı").lower().translate(_KATLA)
 
 
 def _kisalt(metin: str, n: int) -> str:
@@ -142,11 +154,13 @@ def gorsel_uzantisi(veri: bytes) -> str | None:
     return None
 
 
-def claude_ortami(sid: str, screen: bool = False) -> dict:
+def claude_ortami(sid: str, screen: bool = False, panosuz: bool = False) -> dict:
     ortam = {k: v for k, v in os.environ.items() if not k.startswith("WEBKONSOL_") and k != "PYTHONUNBUFFERED"}
     ortam.update({"HOME": "/root", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
                   "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"})
     ortam["WEBKONSOL_SOHBET"] = sid                     # içinden verilen `pano` komutları kartı bu sohbete bağlar
+    if panosuz:
+        ortam["WEBKONSOL_PANOSUZ"] = "1"                # tur sonu denetimi Pano'yu istemesin (yalnız hafıza)
     if os.environ.get("WEBKONSOL_VERI"):
         ortam["WEBKONSOL_VERI"] = os.environ["WEBKONSOL_VERI"]
     return ortam
@@ -222,7 +236,7 @@ def kesme_noktasi(oturum_id: str, mid: str, kok: Path | None = None) -> str | No
     """Mesajın öncesindeki Claude kaydının kimliği; mesaj konuşmanın ilk mesajıysa None."""
     yol = kayit_yolu(oturum_id, kok)
     if yol is None:
-        raise KayitYok("Claude'un konuşma kaydı bulunamadı; geri alınamaz.")
+        raise KayitYok("Ajanın konuşma kaydı bulunamadı; geri alınamaz.")
     kayitlar, hedef = {}, None
     with open(yol, encoding="utf-8", errors="replace") as f:
         for satir in f:
@@ -238,7 +252,7 @@ def kesme_noktasi(oturum_id: str, mid: str, kok: Path | None = None) -> str | No
             elif hedef and o.get("subtype") == "compact_boundary":
                 raise SohbetHatasi("Bu mesajdan sonra konuşma özetlendi; artık geri alınamaz.")
     if hedef is None:
-        raise KayitYok("Mesaj Claude'un konuşma kaydında yok; geri alınamaz.")
+        raise KayitYok("Mesaj ajanın konuşma kaydında yok; geri alınamaz.")
     ust = kayitlar[hedef][0]
     u, gorulen = ust, set()
     while u in kayitlar and u not in gorulen:         # öncesinde gerçek bir mesaj var mı?
@@ -247,6 +261,82 @@ def kesme_noktasi(oturum_id: str, mid: str, kok: Path | None = None) -> str | No
         gorulen.add(u)
         u = kayitlar[u][0]
     return None
+
+
+# ---------------------------------------------------------------- değişiklik özeti (Edit/Write araçlarından)
+
+DEGISTIREN_ARAC = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
+FARK_SATIRI = 400                     # dosya başına gösterilen fark satırı
+FARK_TOPLAM = 200_000                 # bir turun fark metni (karakter)
+ONCEKI_SINIR = 512 * 1024             # Write öncesi okunan eski içerik
+
+
+def _onceki_icerik(yol: str) -> str | None:
+    """Write'tan önce dosyanın eski hâli (yoksa ya da okunamazsa None)."""
+    try:
+        p = Path(yol)
+        if not p.is_file() or p.stat().st_size > ONCEKI_SINIR:
+            return None
+        return p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+
+
+def arac_farki(ad: str, girdi: dict, onceki: str | None) -> tuple[str, list[str]] | None:
+    """(dosya yolu, unified diff satırları); başlık satırları yok."""
+    yol = str(girdi.get("file_path") or girdi.get("notebook_path") or "")
+    if not yol:
+        return None
+    if ad == "Edit":
+        ciftler = [(girdi.get("old_string") or "", girdi.get("new_string") or "")]
+    elif ad == "MultiEdit":
+        ciftler = [(e.get("old_string") or "", e.get("new_string") or "") for e in girdi.get("edits") or [] if isinstance(e, dict)]
+    elif ad == "Write":
+        ciftler = [(onceki or "", girdi.get("content") or "")]
+    else:                                                       # NotebookEdit: hücre kaynağı
+        ciftler = [("", girdi.get("new_source") or "")]
+    satirlar: list[str] = []
+    for eski, yeni in ciftler:
+        fark = list(difflib.unified_diff(str(eski).splitlines(), str(yeni).splitlines(), n=2, lineterm=""))
+        satirlar += [x for x in fark if not x.startswith(("---", "+++"))]
+    return yol, satirlar
+
+
+class Degisiklikler:
+    """Bir turda değişen dosyalar: {yol: {ekle, sil, yeni, satirlar}}."""
+
+    def __init__(self):
+        self.dosyalar: dict[str, dict] = {}
+
+    def ekle(self, ad: str, girdi: dict, onceki: str | None, yeni_dosya: bool) -> None:
+        sonuc = arac_farki(ad, girdi, onceki)
+        if not sonuc:
+            return
+        yol, satirlar = sonuc
+        d = self.dosyalar.setdefault(yol, {"ekle": 0, "sil": 0, "yeni": yeni_dosya, "satirlar": []})
+        d["ekle"] += sum(1 for x in satirlar if x.startswith("+"))
+        d["sil"] += sum(1 for x in satirlar if x.startswith("-"))
+        d["satirlar"] += satirlar
+
+    def mesaj(self, dizin: str) -> dict | None:
+        if not self.dosyalar:
+            return None
+        dosyalar, toplam = [], 0
+        for yol, d in self.dosyalar.items():
+            satirlar = d["satirlar"]
+            kesik = len(satirlar) > FARK_SATIRI
+            fark = "\n".join(satirlar[:FARK_SATIRI])
+            if toplam + len(fark) > FARK_TOPLAM:
+                fark, kesik = "", True
+            toplam += len(fark)
+            try:
+                goster = str(Path(yol).relative_to(dizin)) if dizin and Path(yol).is_relative_to(dizin) else yol
+            except ValueError:
+                goster = yol
+            dosyalar.append({"yol": goster, "ekle": d["ekle"], "sil": d["sil"], "yeni": d["yeni"], "fark": fark, "kesik": kesik})
+        self.dosyalar = {}
+        return {"rol": "degisiklik", "dosyalar": dosyalar, "zaman": simdi_iso(),
+                "metin": f"{len(dosyalar)} dosya değişti"}
 
 
 class Calisma:
@@ -265,6 +355,9 @@ class Calisma:
         self.denetimde = False                    # tur sonu denetimi Claude'u geri çevirdi (pano.tur_sonu)
         self.birim: str | None = None             # üye hesabında systemd birimi (durdurulurken o da kapatılır)
         self.kilit = None                         # konuşma kilidi (screen'deki Claude ile aynı anda çalışmasın)
+        self.degisen = Degisiklikler()            # bu turda Claude'un araçla değiştirdiği dosyalar
+        self.evre = ""                            # dusunuyor | yaziyor | arac (arayüzdeki "Ajan düşünüyor/yazıyor")
+        self.girdiler: dict[str, tuple] = {}      # araç id → (ad, girdi, önceki içerik, yeni dosya mı)
         self._girdi: queue.SimpleQueue = queue.SimpleQueue()
         threading.Thread(target=self._girdi_yaz, daemon=True).start()
 
@@ -311,13 +404,15 @@ class Calisma:
             pass
 
     def kaynak(self) -> str:
-        return next((k for k in ("telegram", "pano") if k in self.kaynaklar), "web")
+        return next((k for k in ("telegram", "pano", "rutin") if k in self.kaynaklar), "web")
 
 
 class Yonetici:
     def __init__(self, dizin: Path, bildir=None, izle=None):
         """izle(sid, "basladi" | "durdu" | "hata" | "bitti"): Pano kartlarını sohbetle eşlemek için."""
         self.izle = izle
+        self.ozellik = lambda ad: True             # Ayarlar (giris.Sunucu.acik bağlar)
+        self.baglam = lambda sid: ""               # mesajın başına eklenecek bağlam (okunmamış kart yorumları)
         self.dizin = Path(dizin)
         self.dizin.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._kilit = threading.RLock()
@@ -410,6 +505,38 @@ class Yonetici:
             return {"mesajlar": konusma[::-1], "arac": arac,
                     "sira": [_kisalt(kart_mesaji_kisa(m["metin"]), 200) or "Görsel" for m in s["sira"]], **{
                         k: v for k, v in self.ozet(s).items() if k in ("id", "ad", "durum", "calisma_basi", "sira_bekliyor")}}
+
+    def ara(self, sorgu: str, sidler: set[str], en_cok: int = 40, parca_sayisi: int = 3) -> list[dict]:
+        """Başlık ve mesajlarda (kullanıcı ve Claude) arama; Türkçe harf ve büyük/küçük farkı gözetmez.
+        Dönen: [{id, baslik_eslesti, parcalar: [{rol, metin, zaman, sira}]}] en yeni sohbet önce."""
+        aranan = katla(" ".join(sorgu.split()))
+        if len(aranan) < 2:
+            return []
+        sonuc = []
+        with self._kilit:
+            sohbetler = sorted((x for x in self.sohbetler.values() if x["id"] in sidler),
+                               key=lambda x: x.get("guncelleme") or "", reverse=True)
+            for x in sohbetler:
+                parcalar = []
+                for i in range(len(x["mesajlar"]) - 1, -1, -1):
+                    m = x["mesajlar"][i]
+                    if m["rol"] not in ("kullanici", "claude") or not m.get("metin"):
+                        continue
+                    metin = kart_mesaji_kisa(m["metin"]) if m["rol"] == "kullanici" else m["metin"]
+                    yer = katla(metin).find(aranan)
+                    if yer < 0:
+                        continue
+                    bas = max(0, yer - 60)
+                    parca = ("…" if bas else "") + " ".join(metin[bas:yer + len(aranan) + 100].split())
+                    parcalar.append({"rol": m["rol"], "metin": parca, "zaman": m.get("zaman"), "sira": i})
+                    if len(parcalar) >= parca_sayisi:
+                        break
+                baslik = aranan in katla(x["ad"])
+                if parcalar or baslik:
+                    sonuc.append({"id": x["id"], "baslik_eslesti": baslik, "parcalar": parcalar})
+                    if len(sonuc) >= en_cok:
+                        break
+        return sonuc
 
     def liste(self) -> list[dict]:
         with self._kilit:
@@ -566,7 +693,7 @@ class Yonetici:
             p = self.screen_penceresi(s["id"]) or {}
             if p.get("claude") and not kapatildi and not zorla and self._screen_mesgul(s, p):
                 kilit.close()
-                raise SohbetHatasi("Claude bu sohbette şu an screen'de çalışıyor. Bitmesini bekle ya da beklemeden "
+                raise SohbetHatasi("Ajan bu sohbette şu an screen'de çalışıyor. Bitmesini bekle ya da beklemeden "
                                    "gönder (Shift+Enter, Telegram'da /hemen): oradaki yanıt kesilir.")
             if time.monotonic() > bitis:
                 kilit.close()
@@ -765,6 +892,13 @@ class Yonetici:
     def _icerik(self, sid: str, m: dict):
         """Claude'a giden mesaj içeriği: düz metin ya da görsel blokları + metin. Belgeler yol olarak gider, Claude açıp okur."""
         bloklar, belgeler, metin = [], [], m["metin"]
+        try:
+            ek = self.baglam(sid)
+        except Exception as h:  # bağlam alınamadı: mesaj yine gitsin
+            print(f"sohbet {sid}: bağlam alınamadı: {h!r}", flush=True)
+            ek = ""
+        if ek:
+            metin = ek + ("\n\n" + metin if metin else "")
         for ad in m.get("gorseller") or []:
             try:
                 yol = self.gorsel_yolu(sid, ad)
@@ -915,7 +1049,7 @@ class Yonetici:
             s = self.sohbetler.get(sid)
             m = next((x for x in s["sira"] if x["id"] == mid), None) if s else None
         if not m:
-            raise SohbetHatasi("Mesaj artık sırada değil; Claude okumuş.")
+            raise SohbetHatasi("Mesaj artık sırada değil; ajan okumuş.")
         self.siradan_cikar(sid, mid)
         return self.gonder(sid, m["metin"], m["kaynak"], m.get("gorseller"), hemen=True)
 
@@ -934,7 +1068,7 @@ class Yonetici:
 
     def siradan_cikar(self, sid: str, mid: str, bekle: float = 5.0) -> None:
         """Okunmamış mesajı geri çeker. Claude'a iletilmişse geri çekildiğini onun onayıyla kesinleştirir."""
-        okunmus = "Mesaj artık sırada değil; Claude okumuş."
+        okunmus = "Mesaj artık sırada değil; ajan okumuş."
         with self._kosul:
             s = self.sohbetler.get(sid)
             if not s or not any(m["id"] == mid for m in s["sira"]):
@@ -946,11 +1080,11 @@ class Yonetici:
                 if mid in c.geri_cekilen:
                     return
                 if not bitti:
-                    raise SohbetHatasi("Claude geri çekmeyi onaylamadı; mesaj hâlâ sırada.")
+                    raise SohbetHatasi("Ajan geri çekmeyi onaylamadı; mesaj hâlâ sırada.")
                 if not any(m["id"] == mid for m in s["sira"]):
                     raise SohbetHatasi(okunmus)
             if mid in (self.calisan[sid].iletilen if sid in self.calisan else ()):
-                raise SohbetHatasi("Mesaj Claude'a iletildi; yeniden dene.")
+                raise SohbetHatasi("Mesaj ajana iletildi; yeniden dene.")
             self._siradan_al(s, mid)
             self._yaz(s)
 
@@ -1013,15 +1147,17 @@ class Yonetici:
         kilit = self._konusmayi_al(s, zorla=bool(s["sira"][0].get("hemen")))
         if not s.get("baslatildi") and self._kayit(s):  # screen'de açılıp hiç yazılmamış: kimlik kullanılmış sayılır
             s.update(oturum_id=str(uuid.uuid4()), kayit_ofset=0)
+        panosuz = not self.ozellik("pano") or s.get("kaynak") == "rutin"
+        sistem = SISTEM_NOTU_PANOSUZ if panosuz else SISTEM_NOTU
         arg = [CLAUDE, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                "--include-partial-messages", "--replay-user-messages",
-               "--permission-mode", "auto", "--append-system-prompt", SISTEM_NOTU, "--settings", KANCALAR]
+               "--permission-mode", "auto", "--append-system-prompt", sistem, "--settings", KANCALAR]
         arg += ["--resume", s["oturum_id"]] if s.get("baslatildi") else ["--session-id", s["oturum_id"], "--name", s["ad"]]
         if s.get("baslatildi") and s.get("kes"):
             arg += ["--resume-session-at", s["kes"]]    # geri alınan mesajdan önceki nokta
         birim, dizin = None, s["dizin"]
         if s.get("hesap"):                              # üye: kendi kullanıcısıyla, korumalı systemd biriminde
-            arg[arg.index("--append-system-prompt") + 1] = uye_notu(SISTEM_NOTU) + "\n\n" + \
+            arg[arg.index("--append-system-prompt") + 1] = uye_notu(sistem) + "\n\n" + \
                 hesaplar.kullanici_baglami(s["hesap"])
             birim = f"wk-sohbet-{sid}-{secrets.token_hex(3)}"
             try:
@@ -1032,10 +1168,10 @@ class Yonetici:
             dizin = "/"
         try:
             surec = subprocess.Popen(arg, cwd=dizin, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, env=claude_ortami(sid), text=True, bufsize=1, start_new_session=True)
+                                     stderr=subprocess.PIPE, env=claude_ortami(sid, panosuz=panosuz), text=True, bufsize=1, start_new_session=True)
         except OSError as hata:
             kilit.close()
-            raise SohbetHatasi(f"Claude başlatılamadı: {hata}") from None
+            raise SohbetHatasi(f"Ajan başlatılamadı: {hata}") from None
         c = self.calisan[sid] = Calisma(surec, len(s["mesajlar"]))
         c.kilit, c.birim = kilit, birim
         c.mesaj_yaz(s["sira"][0], self._icerik(sid, s["sira"][0]))
@@ -1081,6 +1217,9 @@ class Yonetici:
                 tur = o.get("type")
                 if tur in ("stream_event", "assistant"):
                     c.bosta = False
+                if o.get("parent_tool_use_id") and tur in ("stream_event", "assistant", "user"):
+                    self._alt_ajan(s, c, o, araclar)     # alt ajanın adımları: ana akışa karışmaz, Agent satırına toplanır
+                    continue
                 if tur == "assistant" and s.get("kes"):  # yeni dal kayda geçti: bundan sonra düz --resume yeter
                     with self._kilit:
                         s["kes"] = None
@@ -1096,6 +1235,12 @@ class Yonetici:
                 elif tur == "stream_event":
                     e = o.get("event") or {}
                     d = e.get("delta") or {}
+                    if e.get("type") == "content_block_start" and not c.denetimde:
+                        evre = {"thinking": "dusunuyor", "redacted_thinking": "dusunuyor", "text": "yaziyor",
+                                "tool_use": "arac"}.get((e.get("content_block") or {}).get("type"))
+                        if evre and evre != c.evre:
+                            c.evre = evre
+                            self._olay(sid, {"tur": "evre", "evre": evre})
                     if not c.denetimde and e.get("type") == "content_block_delta" and d.get("type") == "text_delta" and d.get("text"):
                         self._olay(sid, {"tur": "parca", "metin": d["text"]})
                 elif tur == "assistant":
@@ -1123,6 +1268,12 @@ class Yonetici:
                             with self._kilit:
                                 s["mesajlar"].append(m)
                             araclar[blok.get("id")] = m
+                            if blok.get("name") in DEGISTIREN_ARAC and self.ozellik("degisiklik"):
+                                girdi = blok.get("input") or {}
+                                yol = str(girdi.get("file_path") or "")
+                                onceki = _onceki_icerik(yol) if blok.get("name") == "Write" and not s.get("hesap") else None
+                                yeni = blok.get("name") == "Write" and bool(yol) and not s.get("hesap") and not Path(yol).exists()
+                                c.girdiler[blok.get("id")] = (blok.get("name"), girdi, onceki, yeni)
                             self._olay(sid, {"tur": "arac", "ad": m["ad"], "metin": ozet, "arac_id": m["arac_id"], "bas": m["bas"]})
                 elif tur == "user":
                     if DENETIM_BASI in json.dumps((o.get("message") or {}).get("content"), ensure_ascii=False):
@@ -1132,6 +1283,12 @@ class Yonetici:
                         if isinstance(blok, dict) and blok.get("type") == "tool_result":
                             m = araclar.get(blok.get("tool_use_id"))
                             ozet = sonuc_ozeti(blok.get("content"))
+                            g_ = c.girdiler.pop(blok.get("tool_use_id"), None)
+                            if g_ and not blok.get("is_error"):
+                                try:
+                                    c.degisen.ekle(*g_)
+                                except Exception:  # fark çıkarılamadı: sohbet sürsün
+                                    pass
                             if m is not None:
                                 with self._kilit:
                                     m["sonuc"] = ozet
@@ -1163,8 +1320,9 @@ class Yonetici:
             else:
                 durum = "hata"
                 ayrinti = hata_metni or (sonuc or {}).get("result") or " ".join(hata_satirlari[-3:]) or \
-                    f"Claude çıkış kodu {c.surec.returncode}"
+                    f"Ajan çıkış kodu {c.surec.returncode}"
                 not_metni = f"Hata: {_kisalt(str(ayrinti), 600)}"
+            self._degisiklik_yaz(s, c)
             if not_metni:
                 s["mesajlar"].append({"rol": "sistem", "metin": not_metni, "zaman": simdi_iso()})
             if sonuc:
@@ -1189,6 +1347,44 @@ class Yonetici:
                 pass
         if tur:
             self._bildir(s, c.kaynak(), olay, tur)
+
+    def _alt_ajan(self, s: dict, c: Calisma, o: dict, araclar: dict) -> None:
+        """Alt ajanın (Agent aracı) araç çağrıları üstteki Agent satırına eklenir; metni ana yanıta karışmaz.
+        Dosya değişiklikleri yine turun değişiklik özetine girer."""
+        ust = araclar.get(o.get("parent_tool_use_id"))
+        mesaj = o.get("message") or {}
+        for blok in mesaj.get("content") or [] if isinstance(mesaj.get("content"), list) else []:
+            if not isinstance(blok, dict):
+                continue
+            if o.get("type") == "assistant" and blok.get("type") == "tool_use":
+                ad, girdi = blok.get("name", ""), blok.get("input") or {}
+                if ad in DEGISTIREN_ARAC and self.ozellik("degisiklik"):
+                    yol = str(girdi.get("file_path") or "")
+                    onceki = _onceki_icerik(yol) if ad == "Write" and not s.get("hesap") else None
+                    yeni = ad == "Write" and bool(yol) and not s.get("hesap") and not Path(yol).exists()
+                    c.girdiler[blok.get("id")] = (ad, girdi, onceki, yeni)
+                if ad == "SubagentHandback" or ust is None:
+                    continue
+                adim = {"ad": ad, "metin": arac_ozeti(ad, girdi)}
+                with self._kilit:
+                    ust.setdefault("alt", []).append(adim)
+                    ust["alt"] = ust["alt"][-40:]
+                    ust["alt_sayi"] = ust.get("alt_sayi", 0) + 1
+                self._olay(s["id"], {"tur": "alt_arac", "ust": ust["arac_id"], **adim})
+            elif o.get("type") == "user" and blok.get("type") == "tool_result":
+                g_ = c.girdiler.pop(blok.get("tool_use_id"), None)
+                if g_ and not blok.get("is_error"):
+                    try:
+                        c.degisen.ekle(*g_)
+                    except Exception:  # fark çıkarılamadı: sohbet sürsün
+                        pass
+
+    def _degisiklik_yaz(self, s: dict, c: Calisma) -> None:
+        """Turda değişen dosyalar varsa konuşmaya tek kart olarak eklenir (kilit içinde çağrılır)."""
+        m = c.degisen.mesaj(s["dizin"])
+        if m:
+            s["mesajlar"].append(m)
+            self._olay(s["id"], {"tur": "degisiklik", "mesaj": m})
 
     def _sira_durumu(self, s: dict, c: Calisma, mid: str | None, durum: str | None) -> None:
         with self._kilit:
@@ -1227,6 +1423,7 @@ class Yonetici:
             if not c.iletilen or not c.girdi_acik:
                 c.girdiyi_kapat()
                 return                                  # bildirimi süreç kapanınca _oku yapar
+            self._degisiklik_yaz(s, c)
             tur, kaynak = list(s["mesajlar"][c.tur_basi:]), c.kaynak()
             c.tur_basi = len(s["mesajlar"])
             c.kaynaklar = set()

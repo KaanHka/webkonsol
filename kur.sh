@@ -11,7 +11,7 @@ KOK=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["kok"])' 
 [[ "$KOK" =~ ^/[a-z0-9-]{8,64}$ ]] || { echo "ayar.json'daki kök yol geçersiz"; exit 1; }
 
 install -d -m 755 /opt/webkonsol
-install -m 644 guvenlik.py arayuz.py oturum.py hesap.py sohbet.py dosya.py telegram_bot.py pano_arayuz.html sohbet_arayuz.html /opt/webkonsol/
+install -m 644 guvenlik.py arayuz.py oturum.py hesap.py sohbet.py dosya.py telegram_bot.py ozellik.py rutin.py sunucu_durum.py pano_arayuz.html sohbet_arayuz.html /opt/webkonsol/
 install -m 755 sohbet_screen.py giris.py ayar.py pano.py screen-baglan ttyd-baslat /opt/webkonsol/
 install -m 755 deploy/pano-komutu /usr/local/bin/pano
 sed "s#__KOK__#$KOK#g" deploy/webkonsol-ttyd.service > /etc/systemd/system/webkonsol-ttyd.service

@@ -376,6 +376,48 @@ def not_ekle(kimlik, metin: str, yazan: str, y: Yollar | None = None):
     return degistir(islem, yazan, y)
 
 
+def yorum_ekle(kimlik, metin: str, yazan: str, y: Yollar | None = None):
+    """Kullanıcının Claude'a yorumu: Claude o kartın sohbetine bir sonraki mesajda okunmamış yorumları alır."""
+    def islem(veri):
+        kart = _kart(veri, kimlik)
+        temiz = _metin(metin, "metin", gerekli=True)
+        kart.setdefault("yorumlar", []).append({"zaman": simdi(), "yazan": yazan, "metin": temiz, "okundu": None})
+        kart["yorumlar"] = kart["yorumlar"][-100:]
+        kart["guncelleme"] = simdi()
+        return kart, [_olay("yorum", kart, metin=temiz)]
+    return degistir(islem, yazan, y)
+
+
+def yorum_sil(kimlik, sira, zaman: str, yazan: str, y: Yollar | None = None):
+    def islem(veri):
+        kart = _kart(veri, kimlik)
+        try:
+            n = kart.get("yorumlar", [])[int(sira)]
+        except (IndexError, TypeError, ValueError):
+            raise PanoHatasi("yorum yok") from None
+        if n.get("zaman") != zaman:
+            raise PanoHatasi("yorum değişmiş; sayfayı yenile")
+        del kart["yorumlar"][int(sira)]
+        return kart, [_olay("yorum-sil", kart, metin=n.get("metin", ""))]
+    return degistir(islem, yazan, y)
+
+
+def yorumlari_teslim(sid: str, ana_kart: int | None = None, y: Yollar | None = None) -> list[tuple[dict, dict]]:
+    """Sohbetin kartlarındaki okunmamış yorumlar [(kart, yorum)]; okundu olarak işaretlenir. Yoksa hiçbir şey yazılmaz."""
+    if not any(not n.get("okundu") for k in sohbet_kartlari(oku(y), sid, ana_kart) for n in k.get("yorumlar", [])):
+        return []
+
+    def islem(veri):
+        teslim = []
+        for k in sohbet_kartlari(veri, sid, ana_kart):
+            for n in k.get("yorumlar", []):
+                if not n.get("okundu"):
+                    n["okundu"] = simdi()
+                    teslim.append(({"id": k["id"], "baslik": k["baslik"]}, dict(n)))
+        return teslim, [_olay("yorum-okundu", None, adet=len(teslim), sohbet_id=sid)]
+    return degistir(islem, "webkonsol", y)[1]
+
+
 def not_sil(kimlik, sira, zaman: str, yazan: str, y: Yollar | None = None):
     """Sıra + zaman birlikte doğrulanır: başka biri arada not eklediyse yanlış not silinmez."""
     def islem(veri):
@@ -586,7 +628,8 @@ def tur_sonu(girdi: dict, y: Yollar | None = None, hafiza_dizini: Path | None = 
         return ""
     hafiza_dizini = hafiza_dizini or Path(os.environ.get("WEBKONSOL_HAFIZA") or "/root/memory")
     eksik = []
-    suren = [k for k in oku(y)["kartlar"] if k.get("sohbet") == sid and k["durum"] == "yapiliyor"]
+    panosuz = os.environ.get("WEBKONSOL_PANOSUZ") == "1"      # Pano kapalı ya da rutin: yalnız hafıza
+    suren = [] if panosuz else [k for k in oku(y)["kartlar"] if k.get("sohbet") == sid and k["durum"] == "yapiliyor"]
     if suren and not girdi.get("background_tasks"):
         eksik.append("Hâlâ \"yapılıyor\" görünen kartlar: " + ", ".join(f"#{k['id']} {k['baslik']}" for k in suren)
                      + ". Her birini gerçek durumuna al: bitti (doğrulandı), test (kullanıcı denemeli), karar (kullanıcıdan "
@@ -595,7 +638,7 @@ def tur_sonu(girdi: dict, y: Yollar | None = None, hafiza_dizini: Path | None = 
     bas, araclar = _tur_oku(girdi["transcript_path"])
     if bas and (any(_degistirdi(a) for a in araclar) or len(araclar) >= COK_ARAC):
         an = datetime.fromisoformat(bas.replace("Z", "+00:00")).timestamp()
-        if not any(o.get("sohbet") == sid and datetime.fromisoformat(o["zaman"]).timestamp() >= int(an)
+        if not panosuz and not any(o.get("sohbet") == sid and datetime.fromisoformat(o["zaman"]).timestamp() >= int(an)
                    for o in olaylar(500, y=y)):
             eksik.append("Bu turda iş yapıldı ama Pano'ya işlenmedi: ilgili kartı güncelle, kartı yoksa her ayrı iş için "
                          "`pano ekle` ile aç ve doğru duruma koy (biten: bitti, kullanıcıya sorduğun: karar ve --secenek).")
@@ -625,6 +668,8 @@ def _kart_yaz(veri: dict, k: dict) -> str:
         s.append("  açıklama:\n" + "\n".join("    " + x for x in k["aciklama"].splitlines()))
     if k.get("secenekler"):
         s.append("  seçenekler: " + " / ".join(k["secenekler"]))
+    for n in k.get("yorumlar", []):
+        s.append(f"  yorum ({tsi(n.get('zaman'))}, {n.get('yazan', '')}{', okundu' if n.get('okundu') else ''}): {n['metin']}")
     if k.get("karar"):
         s.append(f"  karar: {k['karar']}")
     for i, n in enumerate(k.get("notlar", [])):

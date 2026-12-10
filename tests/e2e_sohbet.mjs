@@ -75,6 +75,32 @@ try {
   kontrol('araç sonucu açılıyor', (await s.textContent('.m-arac pre')).includes('dosya1'));
   await s.screenshot({ path: `${CIKTI}/sohbet-koyu.png` });
 
+  // canlı evre: "Ajan düşünüyor" → yazıyor → alt ajan; alt ajanın adımları Agent satırında
+  await s.fill('#metin', 'düşün araçsız alt ajan yavaş');
+  await s.press('#metin', 'Enter');
+  kontrol('evre: Ajan düşünüyor', await kosul(async () => !(await s.locator('#evre').isHidden()) && (await s.textContent('#evre-yazi')) === 'Ajan düşünüyor'));
+  kontrol('üst çubukta da evre', (await s.textContent('#s-durum')).includes('Ajan düşünüyor'));
+  await s.screenshot({ path: `${CIKTI}/sohbet-dusunuyor.png` });
+  kontrol('evre: Alt ajan çalışıyor, son adım görünüyor', await kosul(async () => (await s.textContent('#evre-yazi')) === 'Alt ajan çalışıyor'
+    && (await s.locator('.m-arac.ajan .alt-son').count()) === 1));
+  await s.screenshot({ path: `${CIKTI}/sohbet-alt-ajan.png` });
+  kontrol('alt ajan bitti: 2 adım, evre gizli', await kosul(async () => (await s.locator('.m-arac.ajan .alt-adimlar li').count()) === 2
+    && (await s.locator('#evre').isHidden()) && (await s.locator('.m-arac.ajan .alt-son').count()) === 0));
+  kontrol('alt ajan metni ana yanıta karışmadı', !(await s.locator('.m-claude').allTextContents()).some(t => t.includes('alt ajan metni')));
+  kontrol('ajanın sırası başlıklı', (await s.locator('.m-kim').count()) >= 2);
+
+  // aynı anda iki alt ajan: üstte özet, evrede sayı, her biri kendi kartında
+  await s.fill('#metin', 'iki alt ajan yavaş araçsız');
+  await s.press('#metin', 'Enter');
+  kontrol('evre: 2 alt ajan çalışıyor', await kosul(async () => (await s.textContent('#evre-yazi')) === '2 alt ajan çalışıyor'));
+  kontrol('alt ajan özeti: 2 alt ajan · 2 çalışıyor', (await s.locator('.alt-ozet').last().textContent()) === '2 alt ajan · 2 çalışıyor');
+  kontrol('her alt ajan ne yaptığıyla', (await s.locator('.m-arac.ajan .alt-is').allTextContents()).slice(-2).join('|') === 'Dosyaları tara|Logları incele');
+  await s.screenshot({ path: `${CIKTI}/sohbet-iki-alt-ajan.png` });
+  kontrol('ikisi de bitti: özet "hepsi bitti"', await kosul(async () => (await s.locator('#evre').isHidden())
+    && (await s.locator('.alt-ozet').last().textContent()) === '2 alt ajan · hepsi bitti'));
+  await s.locator('.m-arac.ajan summary').last().click();
+  await s.screenshot({ path: `${CIKTI}/sohbet-iki-alt-ajan-bitti.png` });
+
   // çalışırken yazılanlar sıraya girer
   const sirada = () => s.locator('#sira-liste li .yazi').allTextContents();
   await s.fill('#metin', 'yavaş araçsız iş');
@@ -87,8 +113,8 @@ try {
   kontrol('sıradan çıkarıldı', await kosul(async () => !(await sirada()).includes('vazgeçilecek')));
   kontrol('sıradakiler okundu, sıra boşaldı', await kosul(async () => (await s.locator('#sira').isHidden()) && (await s.locator('#durdur').isHidden())));
   const yazilan = await s.locator('.m-kullanici').allTextContents();
-  kontrol('konuşmada doğru sırayla', JSON.stringify(yazilan.slice(1)) === JSON.stringify(['yavaş araçsız iş', 'sıradaki bir', 'sıradaki iki']), yazilan.join(' | '));
-  kontrol('"yazıyor" kalıntısı yok', await s.locator('.yaziyor').count() === 0);
+  kontrol('konuşmada doğru sırayla', JSON.stringify(yazilan.slice(3)) === JSON.stringify(['yavaş araçsız iş', 'sıradaki bir', 'sıradaki iki']), yazilan.join(' | '));
+  kontrol('canlı imleç ve evre kalıntısı yok', await s.locator('.imlec').count() === 0 && await s.locator('#evre').isHidden());
 
   // durdur: okunmamış mesaj yazma alanına döner
   await s.fill('#metin', 'uyu biraz');
@@ -254,7 +280,7 @@ try {
   await s.click('#claude-yolla');
   kontrol('kart yapılıyor durumuna geçti', await kosul(async () => await durumu(kart.id) === 'yapiliyor' && await sutunda(kart.id, 'yapiliyor') === 1));
   kontrol('kart için sohbet açıldı', await kosul(async () => (await api(s, '/sohbet/liste')).sohbetler.some(x => x.kart === kart.id)));
-  kontrol('kartta canlı süre', await kosul(async () => /Claude çalışıyor · [1-9]/.test(await s.textContent(`.kart[data-id="${kart.id}"]`))));
+  kontrol('kartta canlı süre', await kosul(async () => /Ajan çalışıyor · [1-9]/.test(await s.textContent(`.kart[data-id="${kart.id}"]`))));
   kontrol('panelde konuşma akıyor', await kosul(async () => await s.locator('#claude-akis .cm.claude').count() >= 1));
   await s.fill('#claude-metin', 'sıradaki not');
   await s.press('#claude-metin', 'Enter');

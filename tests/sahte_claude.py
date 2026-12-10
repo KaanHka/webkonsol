@@ -99,6 +99,10 @@ def tur(mesaj):
         time.sleep(0.5)
         print("sahte hata: bir şey ters gitti", file=sys.stderr, flush=True)
         os._exit(1)
+    yaz({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "thinking"}}})
+    if "düşün" in mesaj:
+        bekle(1.5)
+    yaz({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
     for parca in ("Mer", "haba"):
         yaz({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": parca}}})
         time.sleep(0.05)
@@ -118,6 +122,50 @@ def tur(mesaj):
         bekle(4 if "uzun komut" in mesaj else 0.05)
         yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "dosya1\ndosya2"}]}})
         oku()
+    if "dosya düzenle:" in mesaj:                        # Edit + Write (değişiklik özeti testi)
+        yol = mesaj.split("dosya düzenle:", 1)[1].split()[0]
+        eski = open(yol, encoding="utf-8").read()
+        yaz({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "e1", "name": "Edit",
+             "input": {"file_path": yol, "old_string": "ikinci", "new_string": "İKİNCİ\nüçüncü"}}]}})
+        open(yol, "w", encoding="utf-8").write(eski.replace("ikinci", "İKİNCİ\nüçüncü"))
+        yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e1", "content": "ok"}]}})
+        yaz({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "e2", "name": "Write",
+             "input": {"file_path": yol + ".yeni", "content": "a\nb\n"}}]}})
+        time.sleep(0.2)                                  # gerçek CLI: araç çağrısı çalışmadan önce akışa düşer
+        open(yol + ".yeni", "w", encoding="utf-8").write("a\nb\n")
+        yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e2", "content": "ok"}]}})
+        yaz({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "e3", "name": "Edit",
+             "input": {"file_path": yol, "old_string": "yok", "new_string": "x"}}]}})
+        yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e3", "is_error": True,
+             "content": "String to replace not found"}]}})
+    if "alt ajan" in mesaj:                              # Agent aracı: alt ajanın adımları parent_tool_use_id taşır
+        ajanlar = [("a1", "Dosyaları tara", ("/etc/hostname", "/etc/hosts"))]
+        if "iki alt ajan" in mesaj:                      # aynı anda iki alt ajan
+            ajanlar.append(("a2", "Logları incele", ("/var/log/syslog", "/var/log/auth.log", "/var/log/kern.log")))
+        yaz({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "tool_use", "name": "Agent"}}})
+        yaz({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": aid, "name": "Agent",
+             "input": {"description": ad, "prompt": "tara"}} for aid, ad, _ in ajanlar]}})
+        for aid, _, _ in ajanlar:
+            yaz({"type": "user", "parent_tool_use_id": aid, "message": {"content": [{"type": "text", "text": "tara"}]}})
+        for i in range(max(len(y) for _, _, y in ajanlar)):
+            for aid, _, yollar in ajanlar:
+                if i >= len(yollar):
+                    continue
+                bekle(0.4 if "yavaş" in mesaj else 0.05)
+                yaz({"type": "stream_event", "parent_tool_use_id": aid, "event": {"type": "content_block_delta",
+                     "delta": {"type": "text_delta", "text": "alt ajan metni"}}})
+                yaz({"type": "assistant", "parent_tool_use_id": aid, "message": {"content": [
+                    {"type": "text", "text": "alt ajan metni"},
+                    {"type": "tool_use", "id": f"{aid}r{i}", "name": "Read", "input": {"file_path": yollar[i]}}]}})
+                yaz({"type": "user", "parent_tool_use_id": aid, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": f"{aid}r{i}", "content": "x"}]}})
+        for aid, _, yollar in ajanlar:
+            yaz({"type": "assistant", "parent_tool_use_id": aid, "message": {"content": [
+                {"type": "tool_use", "id": "h" + aid, "name": "SubagentHandback", "input": {"message": "bitti"}}]}})
+            yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": aid,
+                 "content": "iki dosya okundu" if aid == "a1" else f"{len(yollar)} log okundu"}]}})
+    if "yankı" in mesaj:                                 # aldığı metni geri söyler (bağlam ekleme testi)
+        yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": "Aldım: " + mesaj}]}})
     if "dosyayı ver:" in mesaj:                          # Claude'un kullanıcıya dosya vermesi
         yollar = mesaj.split("dosyayı ver:", 1)[1].split()
         yaz({"type": "assistant", "message": {"content": [{"type": "text", "text":

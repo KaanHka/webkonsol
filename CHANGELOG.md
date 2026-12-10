@@ -1,5 +1,102 @@
 # Değişiklikler
 
+## 2026-12-10 · Ajan, alt ajanlar, rutinler ve yeni sohbet ekranı 🚀
+
+Şimdiye kadarki en büyük güncelleme. Sohbet ekranı baştan tasarlandı; ajan artık ne yaptığını açıkça söylüyor,
+işi alt ajanlara bölebiliyor, sen yokken zamanı gelince kendiliğinden çalışıyor. Her bölümü de Ayarlar'dan açıp
+kapatabiliyorsun.
+
+### Yeni sohbet ekranı
+
+![Yeni sohbet ekranı](docs/sohbet.png)
+
+- Her yanıt küçük bir "A" simgesi ve **Ajan** başlığıyla başlıyor; yanıtın tamamı simgenin hizasında, kendi
+  sütununda duruyor. Ajan çalışırken simgenin çevresi hafifçe parlıyor.
+- Komutlar alt alta bir **zaman çizgisi** gibi diziliyor: çalışan komutun işareti sarı ve yanıp sönüyor, biten gri,
+  hata veren kırmızı. Satıra dokununca çıktısı açılıyor.
+- Senin mesajların hafif mavi tonda; yazma kutusu daha geniş ve yuvarlak, odaklanınca belirginleşiyor.
+- Hiçbir sohbet seçili değilken "Ajan hazır" ekranı; açık ve koyu temada aynı özen.
+- Arayüzün her yerinde artık "Claude" değil **Ajan** yazıyor: "Ajana yaz", "Ajana gönder", "✓ Ajan okudu".
+
+### Ajan ne yapıyor, görüyorsun
+
+![Ajan düşünüyor](docs/ajan-dusunuyor.png)
+
+Çalışırken yanıtın altında canlı bir gösterge var: **Ajan düşünüyor**, **Ajan yazıyor**, **Ajan çalışıyor** ya da
+**Alt ajan çalışıyor**, yanında geçen süre. Her durumun kendi rengi var. Ajan yazarken metnin sonunda yanıp sönen
+bir imleç duruyor. Aynı durum üst çubukta da görünüyor.
+
+### Alt ajanlar
+
+![İki alt ajan aynı anda](docs/alt-ajanlar.png)
+
+Ajan uzun ya da birbirinden bağımsız işleri **alt ajanlara** dağıtabiliyor; gerekirse birkaçını aynı anda
+çalıştırıyor. Alt ajanların adımları ana sohbete karışmıyor:
+
+- Her alt ajan **kendi kartında**: ne iş yaptığı ("Logları incele"), kaç adım attığı, ne kadar sürdüğü ve şu an
+  hangi adımda olduğu canlı yazıyor. Çalışırken dönen bir işaret, bitince yeşil ✓, hata verirse kırmızı.
+- Birden çok alt ajan yan yana çalışınca kartların üstünde **"3 alt ajan · 2 çalışıyor"** özeti, alttaki
+  göstergede **"2 alt ajan çalışıyor"** yazıyor; hepsi bitince "hepsi bitti".
+- Karta dokununca alt ajanın bütün adımları ve sonucu açılıyor.
+
+<p align="center"><img src="docs/mobil-alt-ajan.png" alt="Telefonda alt ajanlar" width="320"></p>
+
+### Değişiklik özeti
+
+![Değişiklik özeti](docs/degisiklik-ozeti.png)
+
+Ajan dosya değiştirdiğinde turun sonunda **"N dosya değişti +ekle −sil"** kartı çıkıyor; dosyaya dokununca renkli
+fark açılıyor. Başarısız düzenleme sayılmıyor, yeni dosyalar "yeni" etiketiyle görünüyor. Telegram özetinde de
+değişen dosyaların adları yazıyor.
+
+### Sohbetlerde arama
+
+![Sohbetlerde arama](docs/arama.png)
+
+Bütün sohbetlerin başlığında ve mesajlarında ara. Türkçe harf ve büyük/küçük harf fark etmiyor ("isik" yazınca
+"Işık" da bulunuyor). Eşleşen yer vurgulu; sonuca dokununca o mesaja gidiliyor ve mesaj kısa bir süre parlıyor.
+
+### Rutinler (zamanlanmış işler)
+
+![Rutinler](docs/rutinler.png)
+
+Gün ve saat seç, görevi yaz: "her hafta içi 09:00'da diski ve son hata loglarını kontrol et". Ajan o saatte işi
+yapıyor; her çalıştırma kendi sohbetini açıyor, sonuç Telegram'a da geliyor. Rutini durdurabilir, düzenleyebilir ya
+da "Şimdi çalıştır" ile hemen deneyebilirsin. Sunucu kapalıyken kaçan çalıştırma sonradan birikip başlamıyor.
+
+### Kart yorumları
+
+![Kart yorumları](docs/kart-yorumu.png)
+
+Pano kartına ajan için yorum bırak: "hata mesajı alanın altında görünsün". Ajan o kartın işine döndüğünde okunmamış
+yorumları alıyor; kartta "Ajan henüz okumadı" yerine **"✓ Ajan okudu"** yazıyor. Kart listesinde yeni yorum sayısı
+görünüyor.
+
+### Ayarlar
+
+![Ayarlar](docs/ayarlar.png)
+
+Oturumlar, Pano, Notlar ve yukarıdaki her özellik tek dokunuşla açılıp kapanıyor. Kapanan bölüm menüden kalkıyor,
+API'si de kapanıyor; veriler silinmiyor, yeniden açınca kaldığı yerden geliyor. Pano kapalıyken ajan kart açmaya
+çalışmıyor.
+
+### Ve ayrıca
+
+- **Sunucu durumu:** üst çubukta CPU, bellek ve disk; disk %90'ı geçince Telegram'a tek seferlik uyarı.
+- **Hesap sekmeleri:** ek hesapların sohbetleri listede ayrı sekmede; çalışan sohbeti olan hesabın simgesi
+  yanıp sönüyor.
+- Telefonda üst menü sığmazsa yana kayıyor.
+
+> **English.** The biggest update so far. **Redesigned chat:** each reply starts with an "Agent" avatar and sits in
+> its own column, tool calls form a timeline with running/done/failed markers, and the UI now says "Agent"
+> everywhere. A **live status indicator** shows whether the agent is thinking, writing or running tools, with a
+> timer and a typing cursor. **Sub-agents:** the agent can split work across parallel sub-agents; each one gets its
+> own card with its task, step count, duration and current step, plus a "3 sub-agents · 2 running" summary.
+> Also new: a per-turn **change summary** with colored diffs, accent-insensitive **chat search**, **scheduled
+> routines** (each run opens its own chat and reports to Telegram), **comments on board cards** that the agent
+> picks up, a **Settings** page to toggle every section and feature, a CPU/RAM/disk indicator with a disk-full
+> alert, and per-account tabs in the chat list.
+
 ## 2026-12-10 · Claude'dan dosya al 📎
 
 Artık Claude yalnız yazmıyor, dosya da veriyor. "Satış raporunu sunum yap", "şu grafiği çiz", "tabloyu Excel'e

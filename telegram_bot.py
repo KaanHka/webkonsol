@@ -25,7 +25,7 @@ import dosya as belgeler  # noqa: E402
 import sohbet as sohbetler
 
 KOMUTLAR = """<b>Webkonsol botu</b>
-/sohbetler ile bir sohbete gir; yazdığın her şey oraya gider, yanıtı buraya gelir. Claude çalışırken de yazabilirsin, mesajın sıraya girer. Fotoğraf da gönderebilirsin. Botun eski bir sohbet mesajını yanıtlarsan o sohbete geçip oradan devam edersin.
+/sohbetler ile bir sohbete gir; yazdığın her şey oraya gider, yanıtı buraya gelir. Ajan çalışırken de yazabilirsin, mesajın sıraya girer. Fotoğraf da gönderebilirsin. Botun eski bir sohbet mesajını yanıtlarsan o sohbete geçip oradan devam edersin.
 
 <b>Sohbetler</b>
 /sohbetler — göreve ya da screen'e göre gruplu liste, dokununca içine gir
@@ -311,12 +311,12 @@ class Bot:
         if tur == "ekle":
             kart = self._kart(kimlik)
             if kart and kart["durum"] == "karar":
-                self.yaz("<b>Claude karar soruyor</b>\n" + self.kart_metni(kart), self.kart_dugmeleri(kart))
+                self.yaz("<b>Ajan karar soruyor</b>\n" + self.kart_metni(kart), self.kart_dugmeleri(kart))
             return
         if tur == "durum" and "→ Karar" in str(o.get("metin", "")):
             kart = self._kart(kimlik)
             if kart and kart["durum"] == "karar":
-                return self.yaz("<b>Claude karar soruyor</b>\n" + self.kart_metni(kart), self.kart_dugmeleri(kart))
+                return self.yaz("<b>Ajan karar soruyor</b>\n" + self.kart_metni(kart), self.kart_dugmeleri(kart))
         if tur == "durum" and any(x in str(o.get("metin", "")) for x in ("→ Test", "→ Bitti", "→ Karar")):
             self.yaz(f"<b>#{kimlik}</b> {html.escape(o.get('baslik', ''))}\n{html.escape(o.get('metin', ''))}",
                      [[{"text": "Kartı aç", "callback_data": f"k:{kimlik}"}]])
@@ -328,7 +328,7 @@ class Bot:
 
     def sohbet_bitti(self, s: dict, kaynak: str, olay: dict) -> None:
         """Telegram'dan ya da Pano'dan başlatılan yanıtlar bittiğinde buraya yazılır."""
-        if kaynak not in ("telegram", "pano") or not self.sahip:
+        if kaynak not in ("telegram", "pano", "rutin") or not self.sahip:
             return
         yanit = [m for m in s["tur"] if m["rol"] == "claude"]
         araclar = sum(1 for m in s["tur"] if m["rol"] == "arac")
@@ -337,6 +337,12 @@ class Bot:
         if sn >= 1:
             baslik += f" · {sohbetler.sure_metni(sn)}"
         govde = md_html("\n\n".join(m["metin"] for m in yanit)) if yanit else "<i>(metin yanıtı yok)</i>"
+        for m in s["tur"]:                               # değişiklik özeti: dosya adları ve satır sayıları
+            if m["rol"] == "degisiklik" and m.get("dosyalar"):
+                d = m["dosyalar"]
+                adlar = ", ".join(html.escape(f["yol"].rsplit("/", 1)[-1]) for f in d[:5]) + (f" +{len(d) - 5}" if len(d) > 5 else "")
+                govde += (f"\n\n✏️ {len(d)} dosya değişti "
+                          f"(+{sum(f['ekle'] for f in d)} −{sum(f['sil'] for f in d)}): {adlar}")
         if olay.get("not"):
             govde += f"\n\n<i>{html.escape(olay['not'])}</i>"
         if olay.get("sira_bekliyor") and s["sira"]:
@@ -476,9 +482,9 @@ class Bot:
             if m.get("gorseller"):
                 metin = f"[{len(m['gorseller'])} ek] {metin}".strip()
             parcalar.append(("<b>Sen:</b> " + html.escape(metin, quote=False)) if m["rol"] == "kullanici"
-                            else "<b>Claude:</b> " + md_html(metin))
+                            else "<b>Ajan:</b> " + md_html(metin))
         calisiyor = s["durum"] == "calisiyor"
-        durum = {"calisiyor": f"Claude çalışıyor, {self._gecen(s)}", "hata": "son yanıtta hata", "kesildi": "yarıda kesildi"}.get(s["durum"], "hazır")
+        durum = {"calisiyor": f"Ajan çalışıyor, {self._gecen(s)}", "hata": "son yanıtta hata", "kesildi": "yarıda kesildi"}.get(s["durum"], "hazır")
         baslik = f"<b>{html.escape(s['ad'])}</b>\n{html.escape(s['dizin'])} · {durum}"
         govde = "\n\n".join(parcalar) or "<i>Henüz mesaj yok.</i>"
         sira = "".join(f"\n{i}. {html.escape(m['metin'][:150] or 'Görsel')}" for i, m in enumerate(s["sira"], 1))
@@ -516,7 +522,7 @@ class Bot:
     def _sohbete_yolla(self, sid: str, metin: str, gorseller: list | None = None, hemen: bool = False) -> None:
         sonuc = self.sv.sohbet.gonder(sid, metin, "telegram", gorseller, hemen=hemen)
         if sonuc["sirada"] and not (hemen and sonuc["calisiyor"]):
-            ne_zaman = ("Claude ilk uygun anda okuyacak." if sonuc["calisiyor"] else
+            ne_zaman = ("Ajan ilk uygun anda okuyacak." if sonuc["calisiyor"] else
                         "Diğer sohbetler çalışıyor, yer açılınca başlayacak.")
             dugmeler = [{"text": "Sıradan çıkar", "callback_data": f"x:{sid}:{sonuc['id']}"}]
             if sonuc["calisiyor"]:
@@ -620,7 +626,7 @@ class Bot:
             for i, secenek in enumerate(k.get("secenekler", [])[:8]):
                 satirlar.append([{"text": secenek[:60], "callback_data": f"s:{k['id']}:{i}"}])
         if k["durum"] != "bitti":
-            satirlar.append([{"text": "Claude'a gönder", "callback_data": f"g:{k['id']}"}])
+            satirlar.append([{"text": "Ajana gönder", "callback_data": f"g:{k['id']}"}])
         if k["durum"] == "test":
             satirlar.append([{"text": "Bitti yap", "callback_data": f"b:{k['id']}"}])
         satirlar.append([{"text": "Webkonsol'da aç", "url": self.baglanti(f"/pano#{k['id']}")}])
@@ -744,7 +750,7 @@ class Bot:
             if not m or not m.get("id"):
                 return self.yaz("Geri alınabilecek bir mesaj yok.")
             return self.yaz("<b>Bu mesaj ve sonrası konuşmadan silinsin mi?</b>\n" + html.escape(m["metin"][:500] or "(görsel)")
-                            + "\n\n<i>Claude'un dosyalarda yaptığı değişiklikler geri alınmaz.</i>",
+                            + "\n\n<i>Ajanın dosyalarda yaptığı değişiklikler geri alınmaz.</i>",
                             [[{"text": "Geri al", "callback_data": f"ga:{sid}:{m['id']}"}, {"text": "Vazgeç", "callback_data": "gv"}]])
         if komut == "/devam":
             sid = self._aktif_sohbet(olustur=False)
@@ -758,12 +764,12 @@ class Bot:
         """Kartı yürüten sohbet varsa karar ona gider ve iş sürer; yoksa kart sırada bekler."""
         bas, kart = f"#{kimlik} karar: <b>{html.escape(karar)}</b>\n", self._kart(kimlik)
         if not kart or not self.sv.kart_sohbeti(kart):
-            return self.yaz(bas + "Kart sıraya geçti.", [[{"text": "Claude'a gönder", "callback_data": f"g:{kimlik}"}]])
+            return self.yaz(bas + "Kart sıraya geçti.", [[{"text": "Ajana gönder", "callback_data": f"g:{kimlik}"}]])
         try:
             self.sv.karti_gonder(kimlik, self.yazan, "telegram", f"Kararım: {karar}")
         except Exception as h:
-            return self.yaz(bas + f"Claude'a iletilemedi: {html.escape(str(h))}")
-        self.yaz(bas + "Claude'a iletildi, işe devam ediyor.")
+            return self.yaz(bas + f"Ajana iletilemedi: {html.escape(str(h))}")
+        self.yaz(bas + "Ajana iletildi, işe devam ediyor.")
 
     def _karti_gonder(self, kimlik) -> None:
         try:
@@ -772,7 +778,7 @@ class Bot:
             return self.yaz(f"Gönderilemedi: {html.escape(str(h))}")
         self.ayar["aktif_sohbet"] = s["id"]
         self._ayar_yaz()
-        self.yaz(f"#{html.escape(str(kimlik))} Claude'a gönderildi (sohbet <b>{html.escape(s['ad'])}</b>). "
+        self.yaz(f"#{html.escape(str(kimlik))} ajana gönderildi (sohbet <b>{html.escape(s['ad'])}</b>). "
                  "Yanıt gelince buraya yazacağım; yazdıkların da bu sohbete gider.",
                  [[{"text": "Webkonsol'da izle", "url": self.baglanti(f"/sohbet#{s['id']}")}]])
 
@@ -815,7 +821,7 @@ class Bot:
             elif tur == "g":                                         # Claude'a gönder: onay iste
                 self._api("editMessageReplyMarkup", {"chat_id": sohbet_id, "message_id": mesaj.get("message_id"),
                           "reply_markup": {"inline_keyboard": [[
-                              {"text": "Onayla: Claude'a gönder", "callback_data": f"go:{kalan}"},
+                              {"text": "Onayla: Ajana gönder", "callback_data": f"go:{kalan}"},
                               {"text": "Vazgeç", "callback_data": f"v:{kalan}"}]]}})
                 yanit = "Onaylıyor musun?"
             elif tur == "go":

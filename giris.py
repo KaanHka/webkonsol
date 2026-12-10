@@ -33,7 +33,10 @@ import dosya  # noqa: E402
 import guvenlik as g  # noqa: E402
 import hesap  # noqa: E402
 import oturum  # noqa: E402
+import ozellik  # noqa: E402
 import pano  # noqa: E402
+import rutin  # noqa: E402
+import sunucu_durum  # noqa: E402
 import sohbet  # noqa: E402
 
 PANO_ARAYUZ = Path(__file__).resolve().parent / "pano_arayuz.html"
@@ -162,6 +165,57 @@ class Sunucu(ThreadingHTTPServer):
         self.ws_kilit = threading.Lock()
         self.telegram = None                      # telegram_bot.Bot (anahtar varsa main() başlatır)
         self.sohbet = sohbet.Yonetici(VERI / "sohbetler", bildir=self._sohbet_bitti, izle=self._kartlari_esle)
+        self.sohbet.ozellik = self.acik
+        self.sohbet.baglam = self.yorum_baglami
+        self.izleyici = sunucu_durum.Izleyici(uyar=self._telegrama, acik=lambda: self.acik("sunucu"))
+        self.rutin_yolu = VERI / "rutinler.json"
+
+    def yorum_baglami(self, sid: str) -> str:
+        """Sohbetin kartlarına yazılmış okunmamış yorumlar (Claude'a giden mesajın başına eklenir)."""
+        if not (self.acik("yorumlar") and self.acik("pano")):
+            return ""
+        s = self.sohbet.sohbetler.get(sid) or {}
+        teslim = pano.yorumlari_teslim(sid, s.get("kart"), self.pano_y(s.get("hesap")))
+        if not teslim:
+            return ""
+        return ("[webkonsol: kullanıcı Pano kartlarına senin için yorum yazdı; bunları dikkate al]\n"
+                + "\n".join(f"- #{k['id']} {k['baslik']}: {n['metin']}" for k, n in teslim))
+
+    def _telegrama(self, metin: str) -> None:
+        if self.telegram is not None:
+            self.telegram.yaz(metin, html_mi=False)
+
+    # ---- zamanlanmış işler
+    def rutin_calistir(self, r: dict, an=None) -> dict:
+        """Rutini şimdi çalıştırır: yeni sohbet açar, görevi gönderir. Dönen: sohbet özeti."""
+        an = an or rutin.simdi()
+        try:
+            s = self.sohbet.olustur(f"⏰ {r['ad']} · {an.strftime('%d.%m %H:%M')}", r["dizin"], kaynak="rutin")
+            self.sohbet.gonder(s["id"], rutin.gorev_metni(r), kaynak="rutin")
+        except sohbet.SohbetHatasi as hata:
+            rutin.isaretle(self.rutin_yolu, r["id"], rutin.anahtar(an), None, str(hata))
+            self._telegrama(f"⏰ {r['ad']} başlatılamadı: {hata}")
+            raise
+        rutin.isaretle(self.rutin_yolu, r["id"], rutin.anahtar(an), s["id"])
+        return self.sohbet.ozet(self.sohbet.getir(s["id"]))
+
+    def rutin_dongusu(self) -> None:
+        while True:
+            try:
+                if self.acik("rutinler"):
+                    an = rutin.simdi()
+                    for r in rutin.zamani_gelenler(rutin.oku(self.rutin_yolu), an):
+                        try:
+                            self.rutin_calistir(r, an)
+                        except sohbet.SohbetHatasi:
+                            pass
+            except Exception as hata:  # döngü ölmesin
+                print(f"rutin döngüsü: {hata!r}", file=sys.stderr, flush=True)
+            time.sleep(20)
+
+    def acik(self, ad: str) -> bool:
+        """Ayarlar'da açık mı (yazılmamış özellik açıktır)."""
+        return ozellik.oku(self.ayar.oku()).get(ad, True)
 
     # ---- hesaplar: yönetici (hesap=None) ve üyeler (Linux adı "wk-…"); her üyenin kendi panosu, sohbeti, screen'i
     def uyeler(self) -> dict[str, str]:
@@ -281,7 +335,7 @@ class Sunucu(ThreadingHTTPServer):
         if mesgul and not metin:
             bas = sohbet.gorev_metni(kart, proje_adi).split("\n", 1)[0]
             if kart["durum"] == "yapiliyor" or any(m["metin"].startswith(bas) for m in self.sohbet.getir(s["id"])["sira"]):
-                raise pano.PanoHatasi("Bu kart için Claude zaten çalışıyor.")
+                raise pano.PanoHatasi("Bu kart için ajan zaten çalışıyor.")
         if s and metin:
             gidecek = sohbet.kart_mesaji(kart, metin)
         else:
@@ -306,7 +360,7 @@ class Sunucu(ThreadingHTTPServer):
                 pano.kart_guncelle(kart["id"], {"durum": eski}, yazan, y)
             raise
         if not metin:
-            pano.not_ekle(kart["id"], f"Claude'a gönderildi (sohbet {s['id']}).", yazan, y)
+            pano.not_ekle(kart["id"], f"Ajana gönderildi (sohbet {s['id']}).", yazan, y)
         return self.sohbet.ozet(self.sohbet.getir(s["id"]))
 
 
@@ -368,7 +422,11 @@ class Istek(BaseHTTPRequestHandler):
 
     def _mesaj(self, kod: int, baslik: str, metin: str, oturumlu: bool = False) -> None:
         nonce = os.urandom(12).hex()
-        self._html(kod, arayuz.mesaj_sayfasi(self.server.kok, nonce, baslik, metin, oturumlu=oturumlu), nonce)
+        self._html(kod, arayuz.mesaj_sayfasi(self.server.kok, nonce, baslik, metin, oturumlu=oturumlu,
+                                             oz=getattr(self, "oz", None), yonetici=not getattr(self, "uye", True)), nonce)
+
+    def _ust(self) -> str:
+        return arayuz.ust_cubuk(self.server.kok, notlar=True, oz=self.oz, yonetici=not self.uye)
 
     # ------------------------------------------------ istek okuma
 
@@ -443,6 +501,8 @@ class Istek(BaseHTTPRequestHandler):
         if alt == "/t" or alt.startswith("/t/"):                 # ttyd aktarımı: oturum şart
             if not self._hesabi_belirle(self._oturum()):
                 return self._duz(401, "Giriş gerekli")
+            if not self.server.acik("oturumlar"):
+                return self._duz(404, "Bulunamadı")
             if not self._terminal_izni(sorgu):
                 return self._duz(403, "Bu oturuma erişimin yok")
             return self._aktar()
@@ -460,12 +520,24 @@ class Istek(BaseHTTPRequestHandler):
 
         girisli = self._oturum()            # (oturum modülüyle karışmasın)
         if not self._hesabi_belirle(girisli):
-            if yontem in ("GET", "HEAD") and alt in ("/", "/k", "/sohbet", "/pano"):
+            if yontem in ("GET", "HEAD") and alt in ("/", "/k", "/sohbet", "/pano", "/ayarlar", "/rutinler"):
                 return self._git(f"{kok}/giris")
             return self._json(401, {"tamam": False, "hata": "giriş gerekli"})
+        self.oz = oz = ozellik.oku(self.server.ayar.oku())
+        if alt == "/" and yontem in ("GET", "HEAD") and not oz["oturumlar"]:
+            return self._git(f"{kok}/sohbet")
+        if not oz["oturumlar"] and (alt in ("/oturumlar.json", "/k") or alt.startswith("/oturum/")):
+            return self._duz(404, "Bulunamadı")
+        if not oz["notlar"] and alt.startswith("/notlar"):
+            return self._duz(404, "Bulunamadı")
+        if not oz["pano"] and (alt == "/pano" or alt.startswith("/pano/")):
+            return self._git(f"{kok}/sohbet") if alt == "/pano" and yontem == "GET" else self._duz(404, "Bulunamadı")
+        if alt == "/ayarlar" or alt.startswith("/ayarlar/") or alt.startswith("/rutin") or alt.startswith("/sunucu/"):
+            return self._yonetici_istek(yontem, alt, sorgu)
         if alt == "/" and yontem in ("GET", "HEAD"):
             nonce = os.urandom(12).hex()
-            return self._html(200, arayuz.liste_sayfasi(kok, nonce, self._screenler(), self._dizinler()), nonce)
+            return self._html(200, arayuz.liste_sayfasi(kok, nonce, self._screenler(), self._dizinler(),
+                                                        oz=oz, yonetici=not self.uye), nonce)
         if alt == "/oturumlar.json":
             return self._json(200, {"oturumlar": self._screenler()})
         if alt == "/k":
@@ -503,6 +575,52 @@ class Istek(BaseHTTPRequestHandler):
             return self._gonder(200, pano.ozet_metni(pano.oku(self.y)).encode("utf-8"), "text/plain; charset=utf-8")
         if alt.startswith("/pano/") and yontem == "POST":
             return self._pano_islem(alt[len("/pano/"):])
+        return self._duz(404, "Bulunamadı")
+
+    # ------------------------------------------------ yönetici: Ayarlar, Rutinler, sunucu durumu
+
+    def _yonetici_istek(self, yontem: str, alt: str, sorgu: str) -> None:
+        if self.uye:
+            return self._duz(404, "Bulunamadı")
+        kok, sv = self.server.kok, self.server
+        if alt == "/ayarlar":
+            if yontem == "POST":
+                veri = self._json_govde()
+                if veri is None:
+                    return self._json(400, {"tamam": False, "hata": "application/json gerekli"})
+                degisen = ozellik.temizle(veri.get("ozellikler"))
+                sv.ayar.degistir(lambda a: a.setdefault("ozellikler", {}).update(degisen))
+                gunluge_yaz("oturum.log", f"{simdi_iso()} {self.ip} {self.kullanici} ayarlar "
+                            + " ".join(f"{k}={'açık' if v else 'kapalı'}" for k, v in degisen.items()))
+                return self._json(200, {"tamam": True, "ozellikler": ozellik.oku(sv.ayar.oku())})
+            nonce = os.urandom(12).hex()
+            return self._html(200, arayuz.ayarlar_sayfasi(kok, nonce, self._ust(), self.oz), nonce)
+        if alt == "/sunucu/durum" and self.oz["sunucu"]:
+            return self._json(200, sv.izleyici.durum())
+        if (alt == "/rutinler" or alt.startswith("/rutinler/")) and self.oz["rutinler"]:
+            if alt == "/rutinler" and yontem in ("GET", "HEAD"):
+                nonce = os.urandom(12).hex()
+                return self._html(200, arayuz.rutinler_sayfasi(kok, nonce, self._ust(), oturum.dizin_onerileri()), nonce)
+            if alt == "/rutinler/liste":
+                return self._json(200, {"rutinler": rutin.oku(sv.rutin_yolu)["rutinler"], "simdi": rutin.simdi().isoformat()})
+            if yontem == "POST":
+                veri = self._json_govde()
+                if veri is None:
+                    return self._json(400, {"tamam": False, "hata": "application/json gerekli"})
+                try:
+                    if alt == "/rutinler/kaydet":
+                        sonuc = {"rutin": rutin.kaydet(sv.rutin_yolu, veri)}
+                    elif alt == "/rutinler/sil":
+                        rutin.sil(sv.rutin_yolu, veri.get("id"))
+                        sonuc = {}
+                    elif alt == "/rutinler/calistir":
+                        sonuc = {"sohbet": sv.rutin_calistir(rutin.bul(rutin.oku(sv.rutin_yolu), veri.get("id")))}
+                    else:
+                        return self._json(404, {"tamam": False, "hata": "bilinmeyen işlem"})
+                except (rutin.RutinHatasi, sohbet.SohbetHatasi) as hata:
+                    return self._json(400, {"tamam": False, "hata": str(hata)})
+                gunluge_yaz("oturum.log", f"{simdi_iso()} {self.ip} {self.kullanici} {alt[1:]} {veri.get('id', '')}".rstrip())
+                return self._json(200, {"tamam": True, **sonuc, "rutinler": rutin.oku(sv.rutin_yolu)["rutinler"]})
         return self._duz(404, "Bulunamadı")
 
     # ------------------------------------------------ hesap kapsamı
@@ -575,9 +693,10 @@ class Istek(BaseHTTPRequestHandler):
         kok = self.server.kok
         nonce = os.urandom(12).hex()
         sayfa = (sablon.replace("__STIL__", arayuz.STIL)
-                 .replace("__UST__", arayuz.ust_cubuk(kok, notlar=True))
+                 .replace("__UST__", self._ust())
                  .replace("__NOTLAR_JS__", arayuz.NOTLAR_JS)
                  .replace("__NOTLAR__", arayuz.NOTLAR_PANELI)
+                 .replace("__OZELLIK__", arayuz.json_gom(self.oz))
                  .replace("__OTURUMLAR__", arayuz.json_gom([o["hedef"] for o in self.server.screenler(self.pano_hesap)]))
                  .replace("__HESAPLAR__", self._hesap_secici())
                  .replace("__KOK__", arayuz.e(kok))
@@ -617,13 +736,20 @@ class Istek(BaseHTTPRequestHandler):
                     try:
                         self.server.karti_gonder(sonuc["id"], yazan, "pano", f"Kararım: {sonuc['karar']}", uye=uye)
                     except sohbet.SohbetHatasi as hata:
-                        raise pano.PanoHatasi(f"Karar kaydedildi ama Claude'a iletilemedi: {hata}") from None
+                        raise pano.PanoHatasi(f"Karar kaydedildi ama ajana iletilemedi: {hata}") from None
                     yeni = pano.oku(y)
             elif islem == "not":
                 if "sil" in veri:
                     yeni, sonuc = pano.not_sil(veri.get("id"), veri.get("sil"), veri.get("zaman"), yazan, y)
                 else:
                     yeni, sonuc = pano.not_ekle(veri.get("id"), veri.get("metin"), yazan, y)
+            elif islem == "yorum":
+                if not self.oz["yorumlar"]:
+                    return self._json(404, {"tamam": False, "hata": "yorumlar kapalı"})
+                if "sil" in veri:
+                    yeni, sonuc = pano.yorum_sil(veri.get("id"), veri.get("sil"), veri.get("zaman"), yazan, y)
+                else:
+                    yeni, sonuc = pano.yorum_ekle(veri.get("id"), veri.get("metin"), yazan, y)
             elif islem == "proje":
                 yeni, sonuc = pano.proje_ekle(veri.get("ad"), yazan, veri.get("id"), y)
             elif islem == "gonder":
@@ -830,7 +956,7 @@ class Istek(BaseHTTPRequestHandler):
         if not hedef:
             return self._mesaj(404, "Oturum bulunamadı", "Bu adla açık bir screen oturumu yok.", oturumlu=True)
         nonce = os.urandom(12).hex()
-        self._html(200, arayuz.terminal_sayfasi(self.server.kok, nonce, hedef, hedef), nonce)
+        self._html(200, arayuz.terminal_sayfasi(self.server.kok, nonce, hedef, hedef, notlar=self.oz["notlar"]), nonce)
 
     # ------------------------------------------------ Claude sohbetleri
 
@@ -847,7 +973,16 @@ class Istek(BaseHTTPRequestHandler):
                     "sohbetler": self.server.sohbet_listesi(self.uye) if self.uye else self.server.tum_sohbetler(),
                     "kartlar": [{"id": k["id"], "baslik": k["baslik"], "proje": projeler.get(k["proje"], k["proje"]),
                                  "durum": k["durum"]} for k in veri["kartlar"]],
-                    "screenler": [o["hedef"] for o in self.server.screenler(self.uye)]})
+                    "screenler": [o["hedef"] for o in self.server.screenler(self.uye)],
+                    "hesaplar": [] if self.uye else [{"linux": l, "ad": ad} for l, ad in sorted(self.server.uyeler().items(), key=lambda x: x[1])]})
+            if alt == "/sohbet/ara":
+                if not self.oz["arama"]:
+                    return self._json(404, {"tamam": False, "hata": "arama kapalı"})
+                q = (parse_qs(sorgu).get("q") or [""])[0][:200]
+                liste = self.server.sohbet_listesi(self.uye) if self.uye else self.server.tum_sohbetler()
+                ozet = {x["id"]: x for x in liste}
+                sonuc = [{**ozet[r["id"]], **r} for r in yon.ara(q, set(ozet))]
+                return self._json(200, {"sonuclar": sonuc})
             parca = alt.split("/")            # ["", "sohbet", "s", "<id>", "<işlem>"]
             if len(parca) >= 4 and parca[2] == "s":
                 self._sohbet_erisimi(parca[3])
@@ -893,6 +1028,8 @@ class Istek(BaseHTTPRequestHandler):
                     elif islem == "devam":
                         yon.devam(sid)
                     elif islem == "screen":
+                        if not self.oz["oturumlar"]:
+                            raise sohbet.SohbetHatasi("Oturumlar Ayarlar'da kapalı.")
                         if yon.sohbetler[sid].get("hesap"):
                             raise sohbet.SohbetHatasi("Bu hesabın sohbetleri screen'de açılmaz.")
                         try:
@@ -982,7 +1119,8 @@ class Istek(BaseHTTPRequestHandler):
         kok = self.server.kok
         nonce = os.urandom(12).hex()
         sayfa = (sablon.replace("__STIL__", arayuz.STIL)
-                 .replace("__UST__", arayuz.ust_cubuk(kok, notlar=True))
+                 .replace("__UST__", self._ust())
+                 .replace("__OZELLIK__", arayuz.json_gom(self.oz))
                  .replace("__ORTAK_JS__", arayuz.ORTAK_JS)
                  .replace("__NOTLAR_JS__", arayuz.NOTLAR_JS)
                  .replace("__NOTLAR__", arayuz.NOTLAR_PANELI)
@@ -1154,6 +1292,8 @@ def main() -> None:
     VERI.mkdir(mode=0o700, parents=True, exist_ok=True)
     sunucu = Sunucu((ADRES, PORT), kok)
     sunucu.sohbet.screenleri_izle()
+    sunucu.izleyici.baslat()
+    threading.Thread(target=sunucu.rutin_dongusu, daemon=True, name="rutinler").start()
     threading.Thread(target=anahtar_dongusu, args=(sunucu,), daemon=True).start()
     tg_ayar = AYAR_YOLU.parent / "telegram.json"
     if g.json_oku(tg_ayar, {}).get("token"):

@@ -102,6 +102,14 @@ table.pano-tablo{width:100%;border-collapse:collapse}
 .satir-sag{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .kart-notlari{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:12px}
 .kart-notlari p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}
+.yorumlar{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:10px}
+.yorumlar li{background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:10px 10px 10px 3px;padding:8px 11px}
+.yorumlar p{margin:0;white-space:pre-wrap;word-break:break-word}
+.yorum-ust{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--ince);margin-bottom:3px}
+.yorum-ust .durum-et{margin-left:auto}
+.yorum-ust .durum-et.okundu{color:var(--iyi)}
+.yorum-ust .durum-et.bekliyor{color:#d4a72c}
+.m .yorum-say{color:#d4a72c}
 .not-ust{font-size:11.5px;color:var(--ince);display:flex;gap:6px;align-items:center}
 .not-sil{background:none;border:0;color:var(--ince);cursor:pointer;font-size:11.5px;padding:0;margin-left:auto}
 .not-sil:hover{color:var(--yazi)}
@@ -174,6 +182,7 @@ __UST__
 <div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
 __NOTLAR__
 <script type="application/json" id="oturumlar-veri">__OTURUMLAR__</script>
+<script type="application/json" id="ozellik">__OZELLIK__</script>
 <script nonce="__NONCE__">
 (function () {
   'use strict';
@@ -201,7 +210,7 @@ __NOTLAR__
   let sohbetler = {};          // kart no → kartı yürüten sohbet (sunucu eşler)
   let acikSohbet = null;       // açık kartın son mesajları
   let saatFarki = 0;
-  const taslak = new Map();    // kart no → Claude'a yazılmakta olan mesaj; panel yenilense de kaybolmaz
+  const taslak = new Map();    // kart no → ajana yazılmakta olan mesaj; panel yenilense de kaybolmaz
 
   function el(etiket, ozellik, ...cocuklar) {
     const e = document.createElement(etiket);
@@ -223,7 +232,7 @@ __NOTLAR__
     const sn = Math.max(0, Math.floor(Date.now() / 1000 + saatFarki - bas)), dk = Math.floor(sn / 60);
     return sn < 60 ? sn + ' sn' : dk < 60 ? dk + ' dk ' + (sn % 60) + ' sn' : Math.floor(dk / 60) + ' sa ' + (dk % 60) + ' dk';
   }
-  const calisanEl = bas => el('span', {class: 'calisan'}, 'Claude çalışıyor', bas ? ' · ' : null,
+  const calisanEl = bas => el('span', {class: 'calisan'}, 'Ajan çalışıyor', bas ? ' · ' : null,
     bas ? el('span', {'data-bas': String(bas), text: gecen(bas)}) : null);
   setInterval(() => { for (const e of document.querySelectorAll('[data-bas]')) e.textContent = gecen(+e.dataset.bas); }, 1000);
   const projeAdi = id => ((veri.projeler.find(p => p.id === id)) || {ad: id}).ad;
@@ -236,6 +245,7 @@ __NOTLAR__
     clearTimeout(bildirimZaman); bildirimZaman = setTimeout(() => b.classList.remove('gorunur'), 3500);
   }
 
+  const OZ = JSON.parse(document.getElementById('ozellik').textContent || '{}');
   const HESAP = ($('.hesap-sec') || {dataset: {}}).dataset.hesap || '';     // yönetici bir üyenin panosuna bakıyor
   async function istek(yol, govde) {
     if (HESAP && yol.startsWith('/pano/')) yol += (yol.includes('?') ? '&' : '?') + 'hesap=' + encodeURIComponent(HESAP);
@@ -314,8 +324,10 @@ __NOTLAR__
       el('span', {class: 'onc ' + k.oncelik, text: ONCELIK[k.oncelik] || k.oncelik}),
       k.oturum ? el('span', {class: 'mono', text: k.oturum}) : null,
       (k.notlar || []).length ? el('span', {text: k.notlar.length + ' not'}) : null,
+      OZ.yorumlar !== false && (k.yorumlar || []).some(n => !n.okundu)
+        ? el('span', {class: 'yorum-say', title: 'Ajan henüz okumadı', text: (k.yorumlar || []).filter(n => !n.okundu).length + ' yeni yorum'}) : null,
       k.durum === 'yapiliyor' && (kartSohbeti(k) || {}).durum === 'calisiyor' ? calisanEl(kartSohbeti(k).calisma_basi)
-        : k.durum === 'yapiliyor' && (kartSohbeti(k) || {}).screende === 'calisiyor' ? el('span', {class: 'calisan', text: "Claude screen'de çalışıyor"}) : null);
+        : k.durum === 'yapiliyor' && (kartSohbeti(k) || {}).screende === 'calisiyor' ? el('span', {class: 'calisan', text: "Ajan screen'de çalışıyor"}) : null);
     const kart = el('div', {class: 'kart' + (acikKart === k.id ? ' secili' : ''), role: 'button', tabindex: '0',
       draggable: dar.matches ? null : 'true', dataset: {id: String(k.id)}, onclick: () => panelAc(k.id),
       onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); panelAc(k.id); } }},
@@ -384,7 +396,7 @@ __NOTLAR__
     document.querySelectorAll('.gorunum button').forEach(b => b.classList.toggle('secili', b.dataset.gorunum === gorunum));
     const icerik = $('#icerik');
     if (!veri.kartlar.length) {
-      icerik.replaceChildren(el('p', {class: 'bos', text: 'Henüz kart yok. “Yeni kart” ile ekle ya da Claude oturumlarında `pano ekle` kullan.'}));
+      icerik.replaceChildren(el('p', {class: 'bos', text: 'Henüz kart yok. “Yeni kart” ile ekle ya da ajan oturumlarında `pano ekle` kullan.'}));
     } else {
       const kartlar = suzulmus();
       icerik.replaceChildren(gorunum === 'tablo' ? tabloCiz(kartlar) : panoCiz(kartlar));
@@ -440,7 +452,7 @@ __NOTLAR__
 
   // Karttan sohbet: son mesajlar, yazma, durdurma. Kutu panelle kurulur, içi claudeYenile ile tazelenir.
   function claudeBolumu(k) {
-    const alan = el('textarea', {class: 'alan', id: 'claude-metin', rows: '2', maxlength: '18000', 'aria-label': "Claude'a yaz",
+    const alan = el('textarea', {class: 'alan', id: 'claude-metin', rows: '2', maxlength: '18000', 'aria-label': "Ajana yaz",
       value: taslak.get(k.id) || '', oninput: () => taslak.set(k.id, alan.value)});
     const yolla = el('button', {type: 'button', class: 'dugme kucuk', id: 'claude-yolla'});
     const gonder = async hemen => {
@@ -469,7 +481,7 @@ __NOTLAR__
       } catch (err) { bildir(err.message); }
     }});
     return el('div', {class: 'bolum claude-kutu', id: 'claude-kutu'},
-      el('div', {class: 'claude-ust'}, el('h3', {text: 'Claude'}), el('span', {id: 'claude-durum'}), el('span', {class: 'bosluk'}), durdur,
+      el('div', {class: 'claude-ust'}, el('h3', {text: 'Ajan'}), el('span', {id: 'claude-durum'}), el('span', {class: 'bosluk'}), durdur,
         el('button', {type: 'button', class: 'metin-dugme', id: 'claude-screen', text: "Screen'de aç", hidden: true, onclick: async () => {
           try { location.href = KOK + '/k?ad=' + encodeURIComponent((await istek('/sohbet/s/' + kartSohbeti(k).id + '/screen', {})).hedef); }
           catch (err) { bildir(err.message); }
@@ -485,7 +497,7 @@ __NOTLAR__
     const s = kartSohbeti({id: acikKart}), calisiyor = !!s && s.durum === 'calisiyor';
     const a = s && acikSohbet && acikSohbet.id === s.id ? acikSohbet : null;
     $('#claude-durum').replaceChildren(calisiyor ? calisanEl(s.calisma_basi)
-      : s && s.screende === 'calisiyor' ? el('span', {class: 'calisan', text: "Claude screen'de çalışıyor"})
+      : s && s.screende === 'calisiyor' ? el('span', {class: 'calisan', text: "Ajan screen'de çalışıyor"})
       : !s ? '' : {hata: 'Son yanıtta hata', kesildi: 'Yarıda kesildi'}[s.durum] || 'Hazır');
     $('#claude-durdur').hidden = !calisiyor;
     $('#claude-git').hidden = $('#claude-screen').hidden = !s;
@@ -501,7 +513,7 @@ __NOTLAR__
     $('#claude-arac').textContent = a && calisiyor ? a.arac : '';
     $('#claude-sira').textContent = a && a.sira.length ? 'Sırada: ' + a.sira.join(' · ') : '';
     $('#claude-metin').placeholder = s ? 'Bu görev için yaz' : 'İstersen ek bir şey yaz, boşsa kart olduğu gibi gider';
-    $('#claude-yolla').textContent = s ? 'Gönder' : "Claude'a gönder";
+    $('#claude-yolla').textContent = s ? 'Gönder' : "Ajana gönder";
     $('#claude-ipucu').textContent = dar.matches ? '' : !s ? '' : calisiyor ? 'Enter sıraya koyar, Shift+Enter beklemeden gönderir' : 'Enter gönderir';
   }
 
@@ -522,11 +534,11 @@ __NOTLAR__
     const ilet = el('input', {type: 'checkbox', checked: !!kartSohbeti(k)});
     const ver = async karar => {
       const j = await islem('/pano/karar', {id: k.id, karar, ilet: ilet.checked});
-      bildir(ilet.checked ? "Karar kaydedildi ve Claude'a iletildi" : 'Karar kaydedildi, kart sıraya geçti', true);
+      bildir(ilet.checked ? "Karar kaydedildi ve ajana iletildi" : 'Karar kaydedildi, kart sıraya geçti', true);
       tazele();
       return j;
     };
-    ic.append(el('label', {class: 'ilet'}, ilet, "Kararı Claude'a ilet, işe devam etsin"));
+    ic.append(el('label', {class: 'ilet'}, ilet, "Kararı ajana ilet, işe devam etsin"));
     const alan = el('textarea', {class: 'alan', rows: '2', maxlength: '4000', 'aria-label': 'Kendi kararın',
       placeholder: (k.secenekler || []).length ? 'Ya da kendi kararını yaz' : 'Kararını yaz', oninput: kirliYap});
     const kaydet = el('button', {type: 'button', class: 'dugme kucuk', text: 'Kararı kaydet'});
@@ -538,6 +550,32 @@ __NOTLAR__
     ic.append(alan, el('div', {class: 'satir-sag'}, kaydet));
     kutu.append(ic);
     return kutu;
+  }
+
+  // yorum: kullanıcının Claude'a notu; Claude kartın sohbetine giden bir sonraki mesajla birlikte okur
+  function yorumBolumu(k) {
+    if (OZ.yorumlar === false) return null;
+    const liste = el('ul', {class: 'yorumlar'});
+    (k.yorumlar || []).forEach((n, i) => {
+      const sil = el('button', {type: 'button', class: 'not-sil', text: 'Sil'});
+      ikiTik(sil, 'Emin misin?', () => islem('/pano/yorum', {id: k.id, sil: i, zaman: n.zaman}));
+      liste.append(el('li', null, el('div', {class: 'yorum-ust'}, el('time', {text: tarih(n.zaman)}),
+        el('span', {text: n.yazan ? '· ' + n.yazan.replace(/ \(web\)$/, '') : ''}),
+        el('span', {class: 'durum-et ' + (n.okundu ? 'okundu' : 'bekliyor'), title: n.okundu ? tarih(n.okundu) : '',
+          text: n.okundu ? '✓ Ajan okudu' : 'Ajan henüz okumadı'}), sil), el('p', {text: n.metin})));
+    });
+    const alan = el('textarea', {class: 'alan', rows: '2', maxlength: '8000', 'aria-label': 'Ajan için yorum',
+      placeholder: 'Ajan için yorum — bu kartın işine döndüğünde okur. Enter kaydeder', oninput: kirliYap});
+    alan.addEventListener('keydown', async e => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      const v = alan.value.trim();
+      if (!v) return;
+      alan.disabled = true;
+      try { await islem('/pano/yorum', {id: k.id, metin: v}); }
+      catch (err) { bildir(err.message); alan.disabled = false; }
+    });
+    return el('div', {class: 'bolum'}, el('h3', {text: 'Yorumlar'}), liste, alan);
   }
 
   function notBolumu(k) {
@@ -659,6 +697,7 @@ __NOTLAR__
         ),
       k.durum === 'karar' ? kararBolumu(k) : null,
       claudeBolumu(k),
+      yorumBolumu(k),
       k.ozet ? el('div', {class: 'bolum'}, el('h3', {text: 'Özet'}), el('p', {text: k.ozet})) : null,
       bolumler(k.aciklama).map(b => el('div', {class: 'bolum' + (b.teknik ? ' teknik' : '')}, el('h3', {text: b.baslik}), el('p', {text: b.metin}))),
       k.durum === 'karar' ? null : kararBolumu(k),

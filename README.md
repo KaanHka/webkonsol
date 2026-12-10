@@ -23,8 +23,13 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
 
 ### Neler var
 
-- **Sohbet:** Claude Code ile mesajlaşma ekranı. Yanıt canlı akar, çalıştırdığı her komut görünür. Çalışırken
-  yazdığın mesaj sıraya girer; durdurabilir, geri alabilir, görsel ve belge ekleyebilirsin.
+- **Sohbet:** Claude Code ile mesajlaşma ekranı. Yanıt canlı akar, çalıştırdığı her komut bir zaman çizgisinde
+  görünür. Çalışırken yazdığın mesaj sıraya girer; durdurabilir, geri alabilir, görsel ve belge ekleyebilirsin.
+  Arayüzde Claude'un adı **Ajan**.
+- **Canlı durum:** yanıtın altında "Ajan düşünüyor", "Ajan yazıyor", "Ajan çalışıyor" göstergesi ve süre;
+  yazarken metnin sonunda imleç.
+- **Alt ajanlar:** ajan işi alt ajanlara bölüp aynı anda çalıştırabilir. Her alt ajan kendi kartında: ne yaptığı,
+  kaç adım attığı, şu an hangi adımda olduğu; üstte "3 alt ajan · 2 çalışıyor" özeti.
 - **Claude'dan dosya al:** Claude bir PDF, sunum, tablo ya da görsel hazırladığında dosya mesajın içinde önizlemeli
   bir kart olarak çıkar. Karta dokununca yeni sekmede açılır, ⤓ ile indirilir. Senin eklediğin dosyalar da aynı
   kartla görünür. Telegram'dan başlattığın işte dosya bota fotoğraf ya da belge olarak da gelir.
@@ -32,15 +37,26 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
   birden çok kart olabilir; karttan "Claude'a gönder" ile iş başlatılır.
 - **Terminal:** sunucudaki GNU screen oturumları tarayıcıda (paylaşımlı `screen -x`). Bir sohbeti tek tuşla
   screen'de açıp terminalden sürdürebilirsin; terminalde yazdıkların sohbete de düşer.
+- **Değişiklik özeti:** Claude dosya değiştirdiğinde turun sonunda "3 dosya değişti +12 −4" kartı çıkar;
+  dosyaya dokununca farkı satır satır görürsün. Telegram özetinde de dosya adları yazar.
+- **Sohbetlerde arama:** eski sohbetlerin başlığında ve mesajlarında ara. Türkçe harf ve büyük/küçük harf fark
+  etmez ("isik" yazınca "Işık" da bulunur); sonuca dokununca o mesaja gidilir ve vurgulanır.
+- **Rutinler:** "her hafta içi 09:00'da logları tara" gibi zamanlanmış işler. Her çalıştırma kendi sohbetini açar,
+  sonuç Telegram'a gelir. Durdurma, düzenleme ve "Şimdi çalıştır" var.
+- **Kart yorumları:** Pano kartına Claude için yorum yaz; Claude o kartın işine döndüğünde okunmamış yorumları
+  alır, kartta "✓ Ajan okudu" görünür.
+- **Sunucu durumu:** üst çubukta CPU, bellek ve disk göstergesi. Disk %90'ı geçince Telegram'a uyarı gelir.
+- **Ayarlar:** Oturumlar, Pano, Notlar ve yukarıdaki her özellik tek dokunuşla açılıp kapanır.
 - **Telegram botu:** Pano özeti, kart açma, karar verme, sohbete yazma ve bildirimler.
 - **Ek hesaplar:** davet linkiyle ikinci bir kişi. Ayrı ve yalıtılmış bir Linux kullanıcısı olur, yalnız kendi
   klasöründe çalışır, senin oturumlarını göremez; sen onunkileri görürsün. Claude onu da hatırlar: sohbetleri
-  kendi geçmiş dosyasına yazılır, her yeni sohbette profili Claude'a verilir.
+  kendi geçmiş dosyasına yazılır, her yeni sohbette profili Claude'a verilir. Sohbet listesinde her hesabın kendi
+  sekmesi vardır.
 
 Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz Türkçe.
 
 > **English.** Webkonsol is a self-hosted web panel for running **Claude Code on your own Linux server from a
-> browser or phone**. It combines a chat UI for Claude Code (live tool calls, message queue, attachments, and files Claude makes for you shown as preview cards), a
+> browser or phone**. It combines a chat UI for Claude Code (live tool-call timeline, thinking/writing indicator, parallel sub-agents shown as cards, message queue, attachments, change summaries with diffs, and files Claude makes for you shown as preview cards), scheduled routines, chat search, a settings page to toggle every feature, a
 > project/decision board that Claude **maintains by itself** (it opens, moves and closes cards and asks you
 > multiple-choice questions), persistent Markdown memory so work survives session restarts, a browser terminal for
 > GNU screen sessions (a chat can be continued in the terminal and vice versa), a Telegram bot, and invite-only extra
@@ -49,9 +65,29 @@ Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz 
 
 ## Ekranlar
 
-**Sohbet:** Claude'un yürüttüğü görevler, canlı araç çağrıları, Pano'dan gelen kararlar
+**Sohbet:** ajanın yanıtları, komutların zaman çizgisi, alt ajan kartları
 
 ![Sohbet](docs/sohbet.png)
+
+**Alt ajanlar:** aynı anda çalışan iki alt ajan, her biri ne yaptığıyla; altta canlı durum göstergesi
+
+![Alt ajanlar](docs/alt-ajanlar.png)
+
+**Değişiklik özeti:** turun sonunda değişen dosyalar ve renkli fark
+
+![Değişiklik özeti](docs/degisiklik-ozeti.png)
+
+**Rutinler ve Ayarlar:** zamanlanmış işler; her bölümü ve özelliği açıp kapatma
+
+| | |
+|---|---|
+| ![Rutinler](docs/rutinler.png) | ![Ayarlar](docs/ayarlar.png) |
+
+**Arama ve kart yorumları**
+
+| | |
+|---|---|
+| ![Arama](docs/arama.png) | ![Kart yorumları](docs/kart-yorumu.png) |
 
 **Pano:** proje sekmeleri, karar bekleyenler, sütunlar
 
@@ -278,6 +314,9 @@ e2e testleri Node 22 ve playwright-core ister (`NODE`, `PW_CORE` ile yol verilir
 | `pano.py` | Pano'nun veri/işlem modülü ve `pano` komutu |
 | `telegram_bot.py` | Telegram botu (giris süreci içinde) |
 | `dosya.py` | belge türü ve içerik denetimi |
+| `ozellik.py` | Ayarlar'da açılıp kapanan özelliklerin listesi |
+| `rutin.py` | zamanlanmış işler (rutinler) |
+| `sunucu_durum.py` | CPU, bellek, disk örnekleyici ve disk uyarısı |
 | `sohbet_arayuz.html`, `pano_arayuz.html` | Sohbet ve Pano sayfaları |
 | `screen-baglan`, `ttyd-baslat` | ttyd'nin çalıştırdığı bağlanma betiği, ttyd başlatıcı |
 | `kur.sh`, `deploy/` | kurulum betiği, systemd ve Caddy şablonları, `bosta-kur.sh` |

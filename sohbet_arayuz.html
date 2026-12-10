@@ -40,16 +40,41 @@ body{overflow:hidden}
 .kart-bas a:hover{color:var(--yazi)}
 .soh.dal{padding-left:32px}
 .soh.dal2{padding-left:46px}
-.soh{padding:11px 16px;border-bottom:1px solid var(--cizgi);cursor:pointer}
+.soh{padding:11px 16px;border-bottom:1px solid var(--cizgi);cursor:pointer;transition:background .1s}
 .soh:hover{background:var(--yuzey)}
-.soh.secili{background:var(--yuzey2)}
+.soh.secili{background:var(--yuzey2);box-shadow:inset 3px 0 0 var(--odak)}
+.ara-kutu{position:relative;padding:10px 16px;border-bottom:1px solid var(--cizgi)}
+.ara-kutu[hidden]{display:none}
+.ara-kutu .alan{height:34px;padding-left:32px;font-size:13.5px;background:var(--yuzey)}
+.ara-kutu::before{content:"";position:absolute;left:28px;top:21px;width:9px;height:9px;border:1.6px solid var(--ince);border-radius:50%;pointer-events:none}
+.ara-kutu::after{content:"";position:absolute;left:37px;top:31px;width:5px;height:1.6px;background:var(--ince);transform:rotate(45deg);pointer-events:none}
+.ara-kutu input::-webkit-search-cancel-button{cursor:pointer}
+.ara-parca{color:var(--soluk);font-size:12.5px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ara-parca .kim{color:var(--ince);margin-right:4px}
+.ara-parca mark,.soh .ad mark{background:color-mix(in srgb,#d4a72c 35%,transparent);color:var(--yazi);border-radius:2px;padding:0 1px}
+.ara-bilgi{color:var(--ince);font-size:12px;padding:8px 16px;border-bottom:1px solid var(--cizgi)}
+.hesap-sekme{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--cizgi);overflow-x:auto;scrollbar-width:none}
+.hesap-sekme[hidden]{display:none}
+.hesap-sekme button{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 4px;border-radius:999px;
+  border:1px solid var(--cizgi);background:transparent;color:var(--soluk);cursor:pointer;font-size:13px;white-space:nowrap;flex:none}
+.hesap-sekme button:hover{color:var(--yazi);border-color:var(--cizgi2)}
+.hesap-sekme button[aria-pressed=true]{color:var(--yazi);border-color:var(--yazi);background:var(--yuzey2)}
+.hesap-sekme .bas-harf{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;
+  color:#fff;background:var(--h,#5b6472);position:relative}
+.hesap-sekme .bas-harf.calisiyor::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
+  background:#d4a72c;border:2px solid var(--bg);animation:nabiz 1.1s ease-in-out infinite}
+.hesap-sekme .adet{color:var(--ince);font-variant-numeric:tabular-nums;font-size:12px}
+.m-vurgu{animation:vurgu 2.2s ease-out}
+@keyframes vurgu{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,#d4a72c 55%,transparent);border-radius:8px}100%{box-shadow:0 0 0 3px transparent}}
 .soh .ust-satir{display:flex;align-items:center;gap:8px}
 .soh .ad{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soh .zaman{color:var(--ince);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .soh .son{color:var(--soluk);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soh .yer{color:var(--ince);font-family:var(--mono);font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soh .yer .hesap{font-family:var(--sans);color:var(--soluk);border:1px solid var(--cizgi);border-radius:4px;padding:0 4px;margin-right:6px}
-body.uye label:has(> select[name="screen"]){display:none}
+body.uye label:has(> select[name="screen"]),body.ekransiz label:has(> select[name="screen"]),
+body.panosuz label:has(> select[name="kart"]),body.panosuz #gruplama [data-gore="gorev"],
+body.ekransiz #gruplama [data-gore="screen"]{display:none}
 .nokta.calisiyor{background:#d4a72c;animation:nabiz 1.1s ease-in-out infinite}
 .nokta.hata,.nokta.kesildi{background:var(--hata)}
 .nokta.hazir{background:var(--ince)}
@@ -62,7 +87,9 @@ body.uye label:has(> select[name="screen"]){display:none}
 .akis-ust .baslik strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .akis-ust .baslik .yer{color:var(--ince);font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .durum-yazi{color:var(--soluk);font-size:12.5px;white-space:nowrap}
-.durum-yazi.calisiyor{color:#d4a72c}
+.durum-yazi.calisiyor{color:#d4a72c;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;
+  background:color-mix(in srgb,#d4a72c 12%,transparent)}
+.durum-yazi.calisiyor::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:nabiz 1.1s ease-in-out infinite}
 .gorevler{display:flex;gap:6px 16px;padding:8px 20px;border-bottom:1px solid var(--cizgi);font-size:12.5px;overflow-x:auto;scrollbar-width:none;flex:none}
 .gorevler[hidden]{display:none}
 .gorevler a{display:inline-flex;align-items:center;gap:7px;color:var(--soluk);white-space:nowrap;flex:none;max-width:340px}
@@ -80,8 +107,8 @@ body.uye label:has(> select[name="screen"]){display:none}
 .geri{display:none}
 .akis{flex:1;overflow-y:auto;padding:22px 0 12px;min-height:0}
 .akis-ic{max-width:780px;margin:0 auto;padding:0 20px;display:flex;flex-direction:column;gap:14px}
-.m-kullanici{align-self:flex-end;max-width:82%;background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:12px;
-  padding:9px 13px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.m-kullanici{align-self:flex-end;max-width:82%;background:color-mix(in srgb,var(--odak) 13%,var(--yuzey));
+  border:1px solid color-mix(in srgb,var(--odak) 26%,var(--cizgi));border-radius:16px 16px 5px 16px;padding:9px 14px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
 .m-kullanici .kaynak{display:block;color:var(--ince);font-size:11px;margin-top:4px;text-align:right}
 .m-kullanici .gorseller{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
 .m-kullanici .gorseller:last-child{margin-bottom:2px}
@@ -119,32 +146,126 @@ body.uye label:has(> select[name="screen"]){display:none}
 .m-claude th,.m-claude td{border:1px solid var(--cizgi);padding:5px 9px;text-align:left;vertical-align:top}
 .m-claude th{background:var(--yuzey);font-weight:600}
 .m-claude a{color:var(--odak);border-bottom:1px solid color-mix(in srgb,var(--odak) 40%,transparent)}
-.m-arac{font-family:var(--mono);font-size:12px;color:var(--soluk)}
-.m-arac summary{cursor:pointer;list-style:none;display:flex;gap:10px;white-space:nowrap}
+.m-arac{font-family:var(--mono);font-size:12px;color:var(--soluk);position:relative;padding:4px 0 4px 18px}
+.m-arac::before{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--cizgi2)}
+.m-arac + .m-arac{margin-top:-14px}
+.m-arac::after{content:"";position:absolute;left:1px;top:10px;width:7px;height:7px;border-radius:50%;background:var(--bg);
+  border:1.5px solid var(--ince);box-sizing:border-box}
+.m-arac:has(> pre)::after{background:var(--ince);border-color:var(--ince)}
+.m-arac.hata::after{background:var(--hata);border-color:var(--hata)}
+.m-arac:not(:has(> pre))::after{border-color:#d4a72c;animation:nabiz 1.1s ease-in-out infinite}
+.m-arac summary{cursor:pointer;list-style:none;display:flex;gap:10px;white-space:nowrap;border-radius:6px;padding:1px 6px;margin-left:-6px}
+.m-arac summary:hover{background:var(--yuzey)}
 .m-arac summary .satir{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .m-arac .sure{color:var(--ince);flex:none}
 .m-arac .sure[data-bas]{color:#d4a72c}
 .m-arac summary::-webkit-details-marker{display:none}
-.m-arac summary .satir::before{content:"▸ ";color:var(--ince)}
-.m-arac[open] summary .satir::before{content:"▾ "}
-.m-arac .ad{color:var(--yazi)}
+.m-arac .ad{color:var(--yazi);font-weight:500}
+.m-arac summary .satir::after{content:" ›";color:var(--ince)}
+.m-arac[open] summary .satir::after{content:" ⌄"}
 .m-arac.hata .ad{color:var(--hata)}
-.m-arac pre{margin:6px 0 2px;padding:9px 11px;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:7px;
+.m-arac pre{margin:6px 0 2px;padding:9px 11px;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:8px;
   white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;color:var(--soluk)}
+.m-degisiklik{border:1px solid var(--cizgi);border-radius:10px;background:var(--yuzey);overflow:hidden}
+.m-degisiklik > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:13px}
+.m-degisiklik > summary::-webkit-details-marker,.dg-dosya > summary::-webkit-details-marker{display:none}
+.m-degisiklik > summary .dg-baslik{flex:1;font-weight:550}
+.m-degisiklik > summary .dg-baslik::before{content:"▸ ";color:var(--ince);font-weight:400}
+.m-degisiklik[open] > summary .dg-baslik::before{content:"▾ "}
+.dg-ekle{color:var(--iyi);font-family:var(--mono);font-size:12px}
+.dg-sil{color:var(--hata);font-family:var(--mono);font-size:12px}
+.dg-dosya{border-top:1px solid var(--cizgi)}
+.dg-dosya > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:12.5px}
+.dg-dosya > summary:hover{background:var(--yuzey2)}
+.dg-dosya .yol{flex:1;min-width:0;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.dg-dosya .etiket{font-size:11px;color:var(--iyi);border:1px solid color-mix(in srgb,var(--iyi) 45%,transparent);border-radius:4px;padding:0 5px}
+.dg-fark{margin:0;padding:6px 0;background:var(--bg);font-family:var(--mono);font-size:12px;line-height:1.5;overflow-x:auto;max-height:420px;overflow-y:auto}
+.dg-fark span{display:block;padding:0 14px;white-space:pre;min-width:max-content}
+.dg-fark .a{background:color-mix(in srgb,var(--iyi) 14%,transparent);color:var(--yazi)}
+.dg-fark .s{background:color-mix(in srgb,var(--hata) 14%,transparent);color:var(--yazi)}
+.dg-fark .h{color:var(--ince);background:var(--yuzey2)}
+.dg-fark .b{color:var(--soluk)}
+.dg-not{color:var(--ince);font-size:12px;padding:6px 14px 10px}
 .m-sistem{color:var(--soluk);font-size:12.5px;text-align:center;padding:2px 0}
 .m-sistem.hata{color:var(--hata)}
-.yaziyor{color:var(--ince);font-size:12.5px}
-.yaziyor::after{content:"…";animation:nabiz 1.1s ease-in-out infinite}
-.yazma{flex:none;border-top:1px solid var(--cizgi);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
-.yazma-kutu{max-width:780px;margin:0 auto;background:var(--yuzey);border:1px solid var(--cizgi2);border-radius:12px;
-  transition:border-color .12s}
-.yazma-kutu:focus-within,.yazma-kutu.birak{border-color:var(--odak)}
+/* ajanın yanıtı avatarın hizasında bir sütun */
+.akis-ic{--girinti:38px}
+.akis-ic > .m-claude,.akis-ic > .m-arac,.akis-ic > .m-degisiklik,.akis-ic > .m-sure{margin-left:var(--girinti)}
+.m-sure{margin-top:-6px}
+.m-kim{display:flex;align-items:center;gap:10px;color:var(--yazi);font-size:13px;font-weight:600;margin:10px 0 -6px}
+.m-kim::before{content:"A";flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;
+  color:var(--odak);background:color-mix(in srgb,var(--odak) 15%,var(--yuzey));border:1px solid color-mix(in srgb,var(--odak) 32%,var(--cizgi))}
+.m-kim.canli::before{animation:avatar 1.8s ease-in-out infinite}
+@keyframes avatar{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--odak) 45%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
+/* canlı evre: "Ajan düşünüyor / yazıyor / çalışıyor" — akışın sonunda, yanıt bitene kadar */
+.evre-sar{max-width:780px;margin:0 auto;padding:0 20px 0 calc(20px + 38px)}
+.evre{display:inline-flex;align-items:center;gap:10px;margin-top:12px;height:32px;padding:0 14px 0 12px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--renk) 35%,var(--cizgi));background:color-mix(in srgb,var(--renk) 9%,var(--yuzey));
+  font-size:13.5px;--renk:#d4a72c;transition:border-color .3s,background-color .3s}
+.evre[hidden]{display:none}
+.evre[data-evre=yaziyor]{--renk:var(--odak)}
+.evre[data-evre=arac],.evre[data-evre=alt]{--renk:var(--iyi)}
+.evre-isaret{display:inline-flex;gap:4px;align-items:center}
+.evre-isaret i{width:6px;height:6px;border-radius:50%;background:var(--renk);animation:dalga 1.2s ease-in-out infinite}
+.evre-isaret i:nth-child(2){animation-delay:.15s}.evre-isaret i:nth-child(3){animation-delay:.3s}
+.evre-yazi{font-weight:550;background:linear-gradient(90deg,var(--soluk) 0%,var(--soluk) 35%,var(--yazi) 50%,var(--soluk) 65%,var(--soluk) 100%);
+  background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:parilti 2s linear infinite}
+.evre-sure{color:var(--ince);font-size:12px;font-variant-numeric:tabular-nums}
+@keyframes dalga{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+@keyframes parilti{from{background-position:100% 0}to{background-position:-150% 0}}
+/* yazarken metnin sonunda yanıp sönen imleç */
+.imlec{display:inline-block;width:.5em;height:1.1em;margin-left:2px;vertical-align:-.18em;background:var(--odak);border-radius:2px;
+  opacity:.85;animation:imlec 1s steps(1) infinite}
+@keyframes imlec{50%{opacity:0}}
+/* alt ajan: her biri kendi kartında; ne yaptığı, kaç adım attığı, şu an ne yaptığı */
+.m-claude:empty{display:none}
+.akis-ic > .alt-ozet{margin-left:var(--girinti)}
+.alt-ozet{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--soluk);margin-bottom:-6px}
+.alt-ozet b{color:var(--yazi);font-weight:600}
+.alt-ozet .calisan{color:var(--odak)}
+.m-arac.ajan{font-family:var(--sans);font-size:13px;padding:9px 12px 9px 36px;border:1px solid var(--cizgi);border-radius:12px;background:var(--yuzey)}
+.m-arac.ajan::before{display:none}
+.m-arac.ajan,.m-arac + .m-arac.ajan,.m-arac.ajan + .m-arac{margin-top:0}
+.m-arac.ajan + .m-arac.ajan{margin-top:-6px}
+.m-arac.ajan::after{left:13px;top:13px;width:14px;height:14px;border:2px solid var(--iyi);background:var(--iyi);
+  content:"✓";color:var(--bg);font-size:9px;font-weight:700;display:grid;place-items:center;line-height:1}
+.m-arac.ajan.hata::after{content:"!";background:var(--hata);border-color:var(--hata)}
+.m-arac.ajan:not(:has(> pre)){border-color:color-mix(in srgb,var(--odak) 40%,var(--cizgi));background:color-mix(in srgb,var(--odak) 6%,var(--yuzey))}
+.m-arac.ajan:not(:has(> pre))::after{content:"";background:transparent;border-color:color-mix(in srgb,var(--odak) 25%,transparent);
+  border-top-color:var(--odak);animation:don .8s linear infinite}
+@keyframes don{to{transform:rotate(360deg)}}
+.m-arac.ajan summary{align-items:center;flex-wrap:wrap;row-gap:0;margin:0;padding:0;background:none}
+.m-arac.ajan summary .satir{display:flex;align-items:center;gap:8px;flex:1}
+.m-arac.ajan summary .satir::after{margin-left:auto}
+.m-arac.ajan .ad{flex:none;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--odak);
+  padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--odak) 14%,transparent)}
+.alt-is{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:550;color:var(--yazi)}
+.alt-say{color:var(--soluk);flex:none;font-size:11.5px}
+.alt-say:empty{display:none}
+.m-arac.ajan .sure{font-size:11.5px}
+.alt-son{display:block;flex-basis:100%;margin:5px 0 0;font-family:var(--mono);font-size:11.5px;color:var(--soluk);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt-son::before{content:"↳ ";color:var(--odak)}
+.alt-adimlar{list-style:none;margin:8px 0 2px;padding:2px 0 2px 12px;border-left:2px solid color-mix(in srgb,var(--odak) 30%,transparent);
+  display:grid;gap:3px;font-family:var(--mono);font-size:11.5px}
+.alt-adimlar li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt-adimlar b{font-weight:500;color:var(--yazi)}
+.m-arac.ajan pre{font-family:var(--mono);font-size:12px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.m-arac.ajan::after,.evre-isaret i,.evre-yazi,.imlec,.nokta.calisiyor,.m-kim.canli::before,.m-arac::after,.durum-yazi.calisiyor::before{animation:none}.evre-yazi{color:var(--yazi);background:none}}
+.yazma{flex:none;padding:6px 20px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(to bottom,transparent,var(--bg) 14px)}
+.yazma-kutu{max-width:780px;margin:0 auto;background:var(--yuzey);border:1px solid var(--cizgi2);border-radius:16px;
+  box-shadow:0 6px 24px -12px rgba(0,0,0,.35);transition:border-color .15s,box-shadow .15s}
+.yazma-kutu:focus-within,.yazma-kutu.birak{border-color:color-mix(in srgb,var(--odak) 70%,var(--cizgi2));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--odak) 16%,transparent),0 6px 24px -12px rgba(0,0,0,.35)}
+#gorsel-ekle::before{content:"+";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:50%;
+  border:1px solid var(--cizgi2);font-size:13px;line-height:1;vertical-align:-3px}
+.yazma-alt .dugme{border-radius:10px}
 .yazma textarea{display:block;width:100%;min-height:44px;max-height:40vh;resize:none;background:none;border:0;
   padding:11px 14px 4px;line-height:1.45;outline:none}
 .yazma-alt{display:flex;align-items:center;gap:14px;padding:4px 8px 8px 14px}
 .yazma-alt .ipucu{flex:1;min-width:0;margin:0;color:var(--ince);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .yazma-alt .metin-dugme{font-size:12.5px;white-space:nowrap}
-.yazma-alt .dugme{height:32px;margin:0;padding:0 14px;white-space:nowrap}
+.yazma-alt .dugme{height:34px;margin:0;padding:0 16px;white-space:nowrap}
 .ekler{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 0}
 .ekler:empty{display:none}
 .ek{position:relative}
@@ -165,6 +286,10 @@ a.belge:hover{border-color:var(--odak)}
 .sira .metin-dugme{font-size:12px;white-space:nowrap}
 .secim-yok{position:absolute;inset:0;display:grid;place-items:center;color:var(--soluk);background:var(--bg);text-align:center;padding:24px}
 .secim-yok[hidden]{display:none}
+.bos-ic{display:grid;justify-items:center;gap:8px;max-width:300px}
+.bos-ic strong{font-size:15px;color:var(--yazi)}
+.bos-ic span:last-child{font-size:13px}
+.bos-avatar{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--odak);background:color-mix(in srgb,var(--odak) 15%,var(--yuzey));border:1px solid color-mix(in srgb,var(--odak) 32%,var(--cizgi));margin-bottom:4px}
 .sohbet-hata{color:var(--hata);font-size:12.5px;max-width:780px;margin:6px auto 0}
 .sohbet-hata:empty{display:none}
 @media (max-width:760px){
@@ -179,14 +304,21 @@ a.belge:hover{border-color:var(--odak)}
   .yazma-alt .ipucu{visibility:hidden}
   .ayar-sohbet{grid-template-columns:minmax(0,1fr);padding:12px 14px}
   .m-sar{max-width:90%}
+  .akis-ic{--girinti:0px}
+  .evre-sar{padding-left:14px}
+  .akis-ic{padding:0 14px}
 }
 </style>
 </head>
 <body data-kok="__KOK__">
+<script type="application/json" id="ozellik">__OZELLIK__</script>
 __UST__
 <main class="sohbet-sayfa" id="sayfa">
   <aside class="sohbet-liste" aria-label="Sohbetler">
     <div class="liste-ust"><h1>Sohbet</h1><button class="dugme kucuk ikincil" id="yeni-ac" type="button">Yeni</button></div>
+    <div class="ara-kutu" id="ara-kutu" hidden><input class="alan" id="ara" type="search" placeholder="Sohbetlerde ara"
+      aria-label="Sohbetlerde ara" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
+    <nav class="hesap-sekme" id="hesap-sekme" aria-label="Hesap" hidden></nav>
     <form class="yeni-sohbet" id="yeni-form" hidden autocomplete="off">
       <label>Ad<input class="alan" name="ad" maxlength="80" placeholder="ör. giriş sayfası düzeltmesi"></label>
       <label>Çalışma dizini<input class="alan mono" name="dizin" placeholder="/root" list="dizinler" spellcheck="false"
@@ -202,7 +334,7 @@ __UST__
       <button type="button" data-gore="gorev">Görev</button><button type="button" data-gore="screen">Screen</button><button type="button" data-gore="tarih">Tarih</button>
     </div>
     <ul id="sohbetler"></ul>
-    <p class="liste-bos" id="liste-bos" hidden>Henüz sohbet yok. “Yeni” ile başlat ya da Pano'da bir kartı Claude'a gönder.</p>
+    <p class="liste-bos" id="liste-bos" hidden>Henüz sohbet yok. “Yeni” ile başlat ya da Pano'da bir kartı ajana gönder.</p>
   </aside>
   <section class="sohbet-akis" aria-label="Konuşma">
     <header class="akis-ust">
@@ -222,7 +354,8 @@ __UST__
       <p class="hata" id="ayar-hata" role="alert"></p>
     </form>
     <nav class="gorevler" id="gorevler" aria-label="Bu sohbetin görevleri" hidden></nav>
-    <div class="akis" id="akis"><div class="akis-ic" id="akis-ic"></div></div>
+    <div class="akis" id="akis"><div class="akis-ic" id="akis-ic"></div>
+      <div class="evre-sar"><div class="evre" id="evre" hidden aria-live="polite"><span class="evre-isaret" aria-hidden="true"><i></i><i></i><i></i></span><span class="evre-yazi" id="evre-yazi"></span><span class="evre-sure" id="evre-sure"></span></div></div></div>
     <form class="yazma" id="yazma">
       <div class="sira" id="sira" hidden>
         <div class="sira-ust"><span id="sira-yazi"></span><button class="metin-dugme" id="sira-devam" type="button" hidden>Şimdi gönder</button></div>
@@ -230,7 +363,7 @@ __UST__
       </div>
       <div class="yazma-kutu" id="yazma-kutu">
         <div class="ekler" id="ekler"></div>
-        <textarea id="metin" rows="1" maxlength="20000" placeholder="Claude'a yaz" aria-label="Mesaj"></textarea>
+        <textarea id="metin" rows="1" maxlength="20000" placeholder="Ajana yaz" aria-label="Mesaj"></textarea>
         <div class="yazma-alt">
           <button class="metin-dugme" id="gorsel-ekle" type="button">Dosya ekle</button>
           <input type="file" id="gorsel-sec" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.md,.csv,.tsv,.json,.xml,.yaml,.yml,.log,.sql,.ini,.srt" multiple hidden>
@@ -241,7 +374,7 @@ __UST__
       </div>
       <p class="sohbet-hata" id="sohbet-hata" role="alert"></p>
     </form>
-    <div class="secim-yok" id="secim-yok">Soldan bir sohbet seç ya da “Yeni” ile başlat.</div>
+    <div class="secim-yok" id="secim-yok"><div class="bos-ic"><span class="bos-avatar" aria-hidden="true">A</span><strong>Ajan hazır</strong><span>Soldan bir sohbet seç ya da “Yeni” ile başlat.</span></div></div>
   </section>
 </main>
 __NOTLAR__
@@ -252,7 +385,9 @@ __NOTLAR__
   const {KOK, post, ikiTik} = window.wk;
   const $ = s => document.querySelector(s);
   const metin = $('#metin');
-  const DURUM = {calisiyor: 'Claude çalışıyor', hazir: '', hata: 'Son yanıtta hata', kesildi: 'Yarıda kesildi'};
+  const EVRE = {dusunuyor: 'Ajan düşünüyor', yaziyor: 'Ajan yazıyor', arac: 'Ajan çalışıyor', alt: 'Alt ajan çalışıyor'};
+  let evre = 'dusunuyor';
+  const DURUM = {calisiyor: 'Ajan çalışıyor', hazir: '', hata: 'Son yanıtta hata', kesildi: 'Yarıda kesildi'};
   let liste = [], secili = null, veri = null, sonraki = 0, yoklamaNo = 0, canli = null, canliMetin = '';
   let sira = [], siraBekliyor = false, durumSimdi = '';
   let kartlar = [], screenler = [], ekler = [];           // ekler: {blob, onizleme} ya da sunucudaki {ad}
@@ -261,6 +396,11 @@ __NOTLAR__
   const oku = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   let gore = ['gorev', 'screen', 'tarih'].includes(oku('sohbet-gore')) ? oku('sohbet-gore') : 'gorev';
   const kapali = new Set(JSON.parse(oku('sohbet-kapali') || '[]'));
+  const OZ = JSON.parse(document.getElementById('ozellik').textContent || '{}');
+  document.body.classList.toggle('panosuz', OZ.pano === false);
+  document.body.classList.toggle('ekransiz', OZ.oturumlar === false);
+  if ((OZ.pano === false && gore === 'gorev') || (OZ.oturumlar === false && gore === 'screen')) gore = 'tarih';
+  let hesaplar = [], hesap = oku('sohbet-hesap') || '', uyeMi = false, aramaSonuc = null, aranan = '';
   const KART_DURUM = {karar: 'karar bekliyor', yapiliyor: 'yapılıyor', sirada: 'sırada', test: 'test', beklemede: 'beklemede', bitti: 'bitti'};
 
   function el(etiket, ozellik, ...cocuklar) {
@@ -371,22 +511,75 @@ __NOTLAR__
       const j = await r.json();
       saatAyarla(j.simdi);
       liste = j.sohbetler || []; kartlar = j.kartlar || []; screenler = j.screenler || [];
+      hesaplar = j.hesaplar || []; uyeMi = !!j.uye;
+      if (hesap && !hesaplar.some(h => h.linux === hesap)) hesap = '';
       $('#dizinler').replaceChildren(...(j.dizinler || []).map(d => el('option', {value: d})));
       if (j.uye && j.dizinler && j.dizinler[0]) document.querySelector('input[name="dizin"]').placeholder = j.dizinler[0];
       document.body.classList.toggle('uye', !!j.uye);
       listeCiz();
     } catch (e) {}
   }
-  function sohbetEl(s, sinif) {
+  // ------------------------------------------------ arama (Türkçe harf ve büyük/küçük farkı gözetmez; sunucudaki katla ile aynı)
+  const KATLA = {'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u'};
+  const katla = t => t.replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase().replace(/[çğıöşüâîû]/g, h => KATLA[h]);
+  function vurgula(metin, q) {                           // eşleşen yer <mark> içinde (metin düğümleriyle, HTML yok)
+    const i = q ? katla(metin).indexOf(katla(q)) : -1;
+    if (i < 0) return [metin];
+    return [metin.slice(0, i), el('mark', {text: metin.slice(i, i + q.length)}), metin.slice(i + q.length)];
+  }
+  function aramaCiz() {
+    const ul = $('#sohbetler');
+    $('#gruplama').hidden = true; $('#liste-bos').hidden = true; hesapCiz();
+    if (!aramaSonuc.length) { ul.replaceChildren(el('li', {class: 'ara-bilgi', text: `“${aranan}” için sonuç yok.`})); return; }
+    ul.replaceChildren(el('li', {class: 'ara-bilgi', text: `${aramaSonuc.length} sohbette bulundu`}), ...aramaSonuc.map(s => {
+      const li = sohbetEl(s, '', s.parcalar.length ? s.parcalar[0].sira : null);
+      li.querySelector('.ad').replaceChildren(...vurgula(s.ad, aranan));
+      const son = li.querySelector('.son');
+      if (s.parcalar.length) son.replaceWith(...s.parcalar.slice(0, 2).map(p => el('div', {class: 'ara-parca'},
+        el('span', {class: 'kim', text: p.rol === 'kullanici' ? 'Sen:' : 'Ajan:'}), ...vurgula(p.metin.replace(/[*`#]+/g, ''), aranan))));
+      return li;
+    }));
+  }
+  let araZaman = null, araNo = 0;
+  async function ara() {
+    const q = $('#ara').value.trim(), no = ++araNo;
+    if (q.length < 2) { aramaSonuc = null; aranan = ''; listeCiz(); return; }
+    try {
+      const r = await fetch(`${KOK}/sohbet/ara?q=${encodeURIComponent(q)}`, {cache: 'no-store'});
+      const j = await r.json();
+      if (no !== araNo) return;
+      aramaSonuc = j.sonuclar || []; aranan = q; aramaCiz();
+    } catch (e) {}
+  }
+  $('#ara').addEventListener('input', () => { clearTimeout(araZaman); araZaman = setTimeout(ara, 220); });
+  $('#ara').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#ara').value = ''; ara(); } });
+
+  // ------------------------------------------------ hesap sekmeleri (yönetici: kendi sohbetleri ve her üyeninki ayrı)
+  const RENK = ['#2f81f7', '#a371f7', '#db6d28', '#3fb950', '#e5534b', '#d4a72c', '#39c5cf'];
+  function hesapCiz() {
+    const nav = $('#hesap-sekme');
+    nav.hidden = uyeMi || !hesaplar.length || aramaSonuc !== null;
+    if (nav.hidden) return;
+    const sekme = (kimlik, ad, renk) => {
+      const ss = liste.filter(s => (s.hesap || '') === kimlik);
+      return el('button', {type: 'button', 'aria-pressed': String(hesap === kimlik), onclick: () => {
+        hesap = kimlik; sakla('sohbet-hesap', hesap); listeCiz(); $('#sohbetler').scrollTop = 0;
+      }}, el('span', {class: 'bas-harf' + (ss.some(s => s.durum === 'calisiyor') ? ' calisiyor' : ''), style: `--h:${renk}`,
+        text: (ad[0] || '?').toLocaleUpperCase('tr-TR')}), ad, el('span', {class: 'adet', text: ss.length}));
+    };
+    nav.replaceChildren(sekme('', 'Benim', '#5b6472'), ...hesaplar.map((h, i) => sekme(h.linux, h.ad, RENK[i % RENK.length])));
+  }
+
+  function sohbetEl(s, sinif, sira) {
     const acikGorev = (s.gorevler || []).filter(k => k.durum !== 'bitti').length;
     const bag = (gore === 'gorev' ? (s.screen ? ' · ' + s.screen : '') : (s.kart ? ' · kart #' + s.kart : ''))
       + (acikGorev > 1 ? ' · ' + acikGorev + ' açık görev' : '');
     return el('li', {class: 'soh' + sinif + (s.id === secili ? ' secili' : ''),
-      tabindex: '0', onclick: () => sec(s.id), onkeydown: e => { if (e.key === 'Enter') sec(s.id); }},
+      tabindex: '0', onclick: () => sec(s.id, sira), onkeydown: e => { if (e.key === 'Enter') sec(s.id, sira); }},
       el('div', {class: 'ust-satir'}, el('span', {class: 'nokta ' + s.durum, title: DURUM[s.durum] || 'Hazır'}),
         el('span', {class: 'ad', text: s.ad, title: s.ad}), s.calisma_basi ? sayacEl(s.calisma_basi, 'zaman') : el('span', {class: 'zaman', text: saat(s.guncelleme)})),
       el('div', {class: 'son', text: s.son ? (s.son_rol === 'kullanici' ? 'Sen: ' : '') + s.son.replace(/[*`#]+/g, '') : 'Mesaj yok'}),
-      el('div', {class: 'yer'}, s.hesap_ad ? el('span', {class: 'hesap', text: s.hesap_ad}) : null,
+      el('div', {class: 'yer'}, s.hesap_ad && (aramaSonuc !== null || !hesaplar.length) ? el('span', {class: 'hesap', text: s.hesap_ad}) : null,
         (s.sira ? s.sira + ' mesaj sırada · ' : '') + s.dizin + bag));
   }
   // görev: proje → kart → sohbetler; screen: oturum → sohbetler. Bağsızlar en altta.
@@ -407,14 +600,20 @@ __NOTLAR__
   }
   function listeCiz() {
     if (secili) gorevlerCiz();
-    $('#liste-bos').hidden = liste.length > 0;
-    $('#gruplama').hidden = !liste.length;
+    $('#ara-kutu').hidden = !OZ.arama;
+    hesapCiz();
+    if (aramaSonuc !== null) { aramaCiz(); return; }
+    const gorunen = uyeMi || !hesaplar.length ? liste : liste.filter(s => (s.hesap || '') === hesap);
+    $('#liste-bos').hidden = gorunen.length > 0;
+    $('#liste-bos').textContent = hesap && !gorunen.length ? 'Bu hesabın henüz sohbeti yok.'
+      : 'Henüz sohbet yok. “Yeni” ile başlat' + (OZ.pano === false ? '.' : " ya da Pano'da bir kartı ajana gönder.");
+    $('#gruplama').hidden = !gorunen.length;
     for (const b of document.querySelectorAll('#gruplama button')) b.setAttribute('aria-pressed', String(b.dataset.gore === gore));
-    if (gore === 'tarih') { $('#sohbetler').replaceChildren(...liste.map(s => sohbetEl(s, ''))); return; }
+    if (gore === 'tarih') { $('#sohbetler').replaceChildren(...gorunen.map(s => sohbetEl(s, ''))); return; }
     const gruplar = new Map();
     // üyenin sohbetleri kendi grubunda (proje ve kart numaraları hesaba özel)
-    for (const s of liste) { const a = (s.hesap ? s.hesap + '|' : '') + ((gore === 'gorev' ? s.proje : s.screen) || ''); gruplar.set(a, [...(gruplar.get(a) || []), s]); }
-    const adi = (a, ss) => (ss[0].hesap_ad ? ss[0].hesap_ad + ' · ' : '') + (!a.replace(/^[^|]*\|/, '') ? (gore === 'gorev' ? 'Görevsiz' : "Screen'siz") : gore === 'gorev' ? ss[0].proje_ad : (ss[0].screen || '') + (ss[0].screen_acik ? '' : ' (kapalı)'));
+    for (const s of gorunen) { const a = (s.hesap ? s.hesap + '|' : '') + ((gore === 'gorev' ? s.proje : s.screen) || ''); gruplar.set(a, [...(gruplar.get(a) || []), s]); }
+    const adi = (a, ss) => (ss[0].hesap_ad && !hesaplar.length ? ss[0].hesap_ad + ' · ' : '') + (!a.replace(/^[^|]*\|/, '') ? (gore === 'gorev' ? 'Görevsiz' : "Screen'siz") : gore === 'gorev' ? ss[0].proje_ad : (ss[0].screen || '') + (ss[0].screen_acik ? '' : ' (kapalı)'));
     $('#sohbetler').replaceChildren(...[...gruplar].sort((x, y) => (x[0] === '') - (y[0] === '') || (x[0].includes('|')) - (y[0].includes('|'))).flatMap(([a, ss]) => grupEl(a, adi(a, ss), ss)));
   }
   $('#gruplama').addEventListener('click', e => {
@@ -437,7 +636,7 @@ __NOTLAR__
   const gorselYolu = ad => `${KOK}/sohbet/s/${secili}/gorsel/${encodeURIComponent(ad)}`;
   const belgeMi = ad => ad[16] === '-';                  // belge: <16 hane>-<özgün ad>; görsel: <16 hane>.<uzantı>
   const belgeIci = isim => [el('span', {class: 'tur', text: isim.split('.').pop()}), el('span', {class: 'isim', text: isim, title: isim})];
-  function gorsellerEl(adlar) {                          // kullanıcının eklediği görsel ve belgeler: Claude'unkilerle aynı kart
+  function gorsellerEl(adlar) {                          // kullanıcının eklediği görsel ve belgeler: ajanınkilerle aynı kart
     if (!adlar || !adlar.length) return null;
     const d = el('div', {class: 'ek-kartlar'}); d.innerHTML = adlar.map(ekKart).join(''); onizle(d); return d;
   }
@@ -456,15 +655,57 @@ __NOTLAR__
     }
     if (m.rol === 'claude') { const d = el('div', {class: 'm-claude'}); d.innerHTML = md(ekliMetin(m)); onizle(d); return d; }
     if (m.rol === 'arac') return aracEl(m);
+    if (m.rol === 'degisiklik') return degisiklikEl(m);
     return el('div', {class: 'm-sistem' + (/^Hata/.test(m.metin) ? ' hata' : ''), text: m.metin});
+  }
+  // tur sonunda Claude'un değiştirdiği dosyalar: dokununca dosyalar, dosyaya dokununca fark
+  function degisiklikEl(m) {
+    const dosyalar = m.dosyalar || [];
+    const top = k => dosyalar.reduce((t, f) => t + (f[k] || 0), 0);
+    const sayi = f => [el('span', {class: 'dg-ekle', text: '+' + f.ekle}), el('span', {class: 'dg-sil', text: '−' + f.sil})];
+    const d = el('details', {class: 'm-degisiklik'}, el('summary', null,
+      el('span', {class: 'dg-baslik', text: dosyalar.length === 1 ? '1 dosya değişti' : `${dosyalar.length} dosya değişti`}),
+      sayi({ekle: top('ekle'), sil: top('sil')})));
+    for (const f of dosyalar) {
+      const fd = el('details', {class: 'dg-dosya'}, el('summary', null,
+        el('span', {class: 'yol', title: f.yol}, el('bdi', {text: f.yol})), f.yeni ? el('span', {class: 'etiket', text: 'yeni'}) : null, sayi(f)));
+      fd.addEventListener('toggle', () => {
+        if (!fd.open || fd.querySelector('.dg-fark, .dg-not')) return;
+        if (!f.fark) { fd.append(el('div', {class: 'dg-not', text: 'Fark çok büyük, gösterilmiyor.'})); return; }
+        const pre = el('pre', {class: 'dg-fark'});
+        pre.append(...f.fark.split('\n').map(x => el('span', {class: x.startsWith('@@') ? 'h' : x[0] === '+' ? 'a' : x[0] === '-' ? 's' : 'b', text: x || ' '})));
+        fd.append(pre);
+        if (f.kesik) fd.append(el('div', {class: 'dg-not', text: 'Fark kısaltıldı.'}));
+      });
+      d.append(fd);
+    }
+    return d;
   }
   // biten araçta süre yalnız 1 sn'yi geçtiyse yazılır; sonucu gelmemiş araçta canlı sayar
   function aracEl(m, suruyor) {
-    const d = el('details', {class: 'm-arac' + (m.hata ? ' hata' : ''), 'data-arac': m.arac_id}, el('summary', null,
-      el('span', {class: 'satir'}, el('span', {class: 'ad', text: m.ad}), ' · ' + m.metin),
+    const ajan = m.ad === 'Agent' || m.ad === 'Task';
+    const d = el('details', {class: 'm-arac' + (m.hata ? ' hata' : '') + (ajan ? ' ajan' : ''), 'data-arac': m.arac_id}, el('summary', null,
+      ajan ? el('span', {class: 'satir'}, el('span', {class: 'ad', text: 'Alt ajan'}), el('span', {class: 'alt-is', text: m.metin}))
+        : el('span', {class: 'satir'}, el('span', {class: 'ad', text: m.ad}), ' · ' + m.metin),
+      ajan ? el('span', {class: 'alt-say', text: m.alt_sayi ? m.alt_sayi + ' adım' : ''}) : null,
       suruyor && m.bas ? sayacEl(m.bas, 'sure') : m.sn >= 1 ? el('span', {class: 'sure', text: sureYaz(m.sn)}) : null));
+    if (ajan) {
+      d.append(el('ol', {class: 'alt-adimlar'}, (m.alt || []).map(altAdimEl)));
+      if (suruyor && !m.sonuc) d.querySelector('summary').append(el('span', {class: 'alt-son', text: (m.alt || []).length ? adimMetni(m.alt[m.alt.length - 1]) : 'Başlıyor…'}));
+    }
     if (m.sonuc) d.append(el('pre', {text: m.sonuc}));
     return d;
+  }
+  const adimMetni = a => a.ad + ' · ' + a.metin;
+  const altAdimEl = a => el('li', {title: adimMetni(a)}, el('b', {text: a.ad}), ' · ' + a.metin);
+  function altAdim(o) {                                  // canlı: alt ajanın yeni adımı Agent satırına
+    const d = [...akis().querySelectorAll('.m-arac.ajan')].reverse().find(x => x.dataset.arac === o.ust);
+    if (!d) return;
+    d.querySelector('.alt-adimlar').append(altAdimEl(o));
+    const say = d.querySelector('.alt-say'); say.textContent = d.querySelectorAll('.alt-adimlar li').length + ' adım';
+    let son = d.querySelector('.alt-son');
+    if (!son && !d.querySelector('pre')) { son = el('span', {class: 'alt-son'}); d.querySelector('summary').append(son); }
+    if (son) son.textContent = adimMetni(o);
   }
   function aracBitti(d, sn) {
     const s = d.querySelector('.sure');
@@ -475,25 +716,76 @@ __NOTLAR__
     const d = $('#s-durum');
     if (durum !== 'calisiyor') calismaBasi = null;
     d.replaceChildren(...(durum === 'calisiyor' && calismaBasi
-      ? [el('span', {class: 'ne', text: DURUM.calisiyor + ' · '}), sayacEl(calismaBasi, 'gecen')] : [DURUM[durum] || ''])); d.className = 'durum-yazi ' + durum;
+      ? [el('span', {class: 'ne', text: evreMetni() + ' · '}), sayacEl(calismaBasi, 'gecen')] : [DURUM[durum] || ''])); d.className = 'durum-yazi ' + durum;
+    evreCiz(durum === 'calisiyor');
+    canliKim(durum === 'calisiyor');
     $('#durdur').hidden = durum !== 'calisiyor';
     $('#gonder').textContent = durum === 'calisiyor' ? 'Sıraya al' : 'Gönder';
     $('#hemen').hidden = durum !== 'calisiyor';
     if (durum !== 'calisiyor' && veri && veri.screende) {   // konuşma terminalde açık
       const mesgul = veri.screende === 'calisiyor';
-      d.textContent = mesgul ? "Claude screen'de çalışıyor" : "Screen'de açık";
+      d.textContent = mesgul ? "Ajan screen'de çalışıyor" : "Screen'de açık";
       if (mesgul) d.classList.add('calisiyor');
       $('#hemen').hidden = !mesgul;
     }
     $('#ipucu').textContent = durum === 'calisiyor' ? 'Enter sıraya alır · Shift+Enter beklemeden gönderir · Ctrl+Enter yeni satır' : 'Enter gönderir · Ctrl+Enter yeni satır';
-    metin.placeholder = durum === 'calisiyor' ? 'Claude çalışıyor, yine de yazabilirsin' : "Claude'a yaz";
+    metin.placeholder = durum === 'calisiyor' ? 'Ajan çalışıyor, yine de yazabilirsin' : "Ajana yaz";
     durumSimdi = durum;
     siraCiz();
+  }
+  // canlı evre göstergesi: düşünme, yazma, araç ya da alt ajan; süre sayacıyla
+  const calisanAjanlar = () => [...akis().querySelectorAll('.m-arac.ajan')].filter(x => !x.querySelector(':scope > pre'));
+  function evreMetni() {
+    const n = evre === 'alt' ? calisanAjanlar().length : 0;
+    return n > 1 ? n + ' alt ajan çalışıyor' : EVRE[evre];
+  }
+  // yan yana çalışan alt ajanların üstünde özet: "3 alt ajan · 2 çalışıyor"
+  function altOzet() {
+    for (const o of akis().querySelectorAll('.alt-ozet')) o.remove();
+    const gruplar = []; let grup = null;
+    for (const e of akis().children) {
+      if (e.matches('.m-arac.ajan')) { if (!grup) gruplar.push(grup = []); grup.push(e); }
+      else if (!e.matches('.m-claude:empty')) grup = null;
+    }
+    for (const g of gruplar.filter(g => g.length > 1)) {
+      const k = g.filter(x => !x.querySelector(':scope > pre')).length;
+      g[0].before(el('div', {class: 'alt-ozet'}, el('b', {text: g.length + ' alt ajan'}), ' · ',
+        k ? el('span', {class: 'calisan', text: k + ' çalışıyor'}) : 'hepsi bitti'));
+    }
+  }
+  function evreYaz(e) {
+    if (e === 'arac' && calisanAjanlar().length) e = 'alt';
+    altOzet();
+    if (e === evre && e !== 'alt') return;
+    evre = e;
+    const ne = $('#s-durum .ne'); if (ne) ne.textContent = evreMetni() + ' · ';
+    evreCiz(durumSimdi === 'calisiyor');
+  }
+  function evreCiz(acik) {
+    const g = $('#evre');
+    g.hidden = !acik;
+    if (!acik) { $('#evre-sure').replaceChildren(); return; }   // gizliyken sayaç kalmasın
+    g.dataset.evre = evre;
+    $('#evre-yazi').textContent = evreMetni();
+    $('#evre-sure').replaceChildren(calismaBasi ? sayacEl(calismaBasi, '') : '');
+  }
+  // ajanın sırası başlarken küçük "Ajan" başlığı (kullanıcı mesajının hemen ardından)
+  function kimEkle() {
+    const son = akis().lastElementChild;
+    if (!son || !son.classList.contains('m-sar')) return;
+    akis().append(el('div', {class: 'm-kim', text: 'Ajan'}));
+    if (durumSimdi === 'calisiyor') canliKim(true);
+  }
+  // çalışırken yalnız son "Ajan" avatarı nabız atar
+  function canliKim(acik) {
+    const kimler = akis().querySelectorAll('.m-kim');
+    kimler.forEach(k => k.classList.remove('canli'));
+    if (acik && kimler.length) kimler[kimler.length - 1].classList.add('canli');
   }
   function siraCiz() {
     $('#sira').hidden = !sira.length;
     $('#sira-yazi').textContent = siraBekliyor ? 'Sıra bekletiliyor: son yanıt tamamlanmadı'
-      : durumSimdi === 'calisiyor' ? 'Sırada: Claude ilk uygun anda okuyacak' : 'Sırada: diğer sohbetlerden yer açılınca başlayacak';
+      : durumSimdi === 'calisiyor' ? 'Sırada: ajan ilk uygun anda okuyacak' : 'Sırada: diğer sohbetlerden yer açılınca başlayacak';
     $('#sira-devam').hidden = !siraBekliyor;
     $('#sira-liste').replaceChildren(...sira.map(m => {
       const yazi = (m.gorseller && m.gorseller.length ? `[${m.gorseller.length} ek] ` : '') + m.metin;
@@ -514,7 +806,7 @@ __NOTLAR__
   }
   function screenCiz() {
     const s = liste.find(x => x.id === secili) || {};
-    $('#screen').hidden = !!s.hesap;                    // üye sohbetleri yalnız web'den yürür
+    $('#screen').hidden = !!s.hesap || OZ.oturumlar === false;   // üye sohbetleri yalnız web'den yürür
     $('#screen').textContent = s.screen_acik ? "Screen'e gir" : 'Screen oluştur';
     $('#screen').title = s.screen_acik ? s.screen + ' oturumunda aynı konuşmadan devam et' : "Bu konuşmayı screen'de aç, terminalden devam et";
   }
@@ -527,7 +819,7 @@ __NOTLAR__
   function gorevlerCiz() {
     screenCiz();
     const g = (liste.find(x => x.id === secili) || {}).gorevler || [], acik = g.filter(k => k.durum !== 'bitti');
-    $('#gorevler').hidden = !g.length;
+    $('#gorevler').hidden = !g.length || OZ.pano === false;
     $('#gorevler').replaceChildren(...(acik.length ? acik : g.slice(0, 1)).map(k => el('a', {href: KOK + '/pano#' + k.id, title: k.baslik, 'data-durum': k.durum},
       el('span', {class: 'isaret'}), el('span', {class: 'gd', text: '#' + k.id + ' ' + (KART_DURUM[k.durum] || '')}), el('span', {class: 'gb', text: k.baslik}))),
       acik.length && g.length > acik.length ? el('span', {class: 'biten', text: (g.length - acik.length) + ' biten'}) : '');
@@ -540,10 +832,17 @@ __NOTLAR__
   function konusmaCiz() {
     baslikCiz();
     saatAyarla(veri.simdi); calismaBasi = veri.calisma_basi;
-    akis().replaceChildren(...veri.mesajlar.flatMap(m => [
-      m.rol === 'arac' && veri.durum === 'calisiyor' && m.sonuc === undefined && m.bas >= calismaBasi ? aracEl(m, true) : mesajEl(m),
-      sureEl(m.tur_sn)].filter(Boolean)));
+    akis().replaceChildren(...veri.mesajlar.flatMap((m, i) => {
+      const e = m.rol === 'arac' && veri.durum === 'calisiyor' && m.sonuc === undefined && m.bas >= calismaBasi ? aracEl(m, true) : mesajEl(m);
+      e.dataset.sira = i;
+      const once = i && veri.mesajlar[i - 1].rol === 'kullanici' && m.rol !== 'kullanici' && m.rol !== 'sistem';
+      return [once ? el('div', {class: 'm-kim', text: 'Ajan'}) : null, e, sureEl(m.tur_sn)].filter(Boolean);
+    }));
+    const sonArac = [...veri.mesajlar].reverse().find(m => m.rol === 'arac');
+    evre = veri.durum === 'calisiyor' && sonArac && sonArac.sonuc === undefined && sonArac.bas >= calismaBasi
+      ? (sonArac.ad === 'Agent' ? 'alt' : 'arac') : 'dusunuyor';
     canli = null; canliMetin = '';
+    altOzet();
     if (veri.durum === 'calisiyor') canliBaslat();
     sira = veri.sira || []; siraBekliyor = !!veri.sira_bekliyor;
     durumGoster(veri.durum);
@@ -551,7 +850,8 @@ __NOTLAR__
   }
   function canliBaslat() {
     canliMetin = '';
-    canli = el('div', {class: 'm-claude'}, el('span', {class: 'yaziyor', text: 'Claude yazıyor'}));
+    kimEkle();
+    canli = el('div', {class: 'm-claude'});
     akis().append(canli);
   }
   const isaretsiz = m => m.replace(/^[ \t]*\[\[dosya:[^\]\n]*(\]\][ \t]*)?$\n?/gm, '');   // dosya satırı karta dönüşecek
@@ -567,7 +867,11 @@ __NOTLAR__
       cizimBekliyor = false;
       if (!canli) return;
       const alt = altta();
-      canli.innerHTML = md(isaretsiz(canliMetin)) + '<span class="yaziyor"></span>';
+      canli.innerHTML = md(isaretsiz(canliMetin));
+      let hedef = canli.lastElementChild;                // imleç son paragrafın (ya da son maddenin) sonunda
+      if (hedef && /^(UL|OL)$/.test(hedef.tagName)) hedef = hedef.lastElementChild;
+      if (!hedef || !/^(P|LI|DIV|H\d)$/.test(hedef.tagName)) hedef = canli;
+      hedef.insertAdjacentHTML('beforeend', '<span class="imlec"></span>');
       if (alt) asagi(true);
     });
   }
@@ -575,7 +879,7 @@ __NOTLAR__
     const alt = altta();
     if (o.tur === 'sira') { sira[o.hemen ? 'unshift' : 'push']({id: o.id, metin: o.metin, gorseller: o.gorseller}); siraBekliyor = false; siraCiz(); if (alt) asagi(true); return; }
     if (o.tur === 'sira_cikti') { sira = sira.filter(m => m.id !== o.id); siraCiz(); return; }
-    if (o.tur === 'kullanici') {                    // Claude mesajı okudu: sıradan konuşmaya geçer
+    if (o.tur === 'kullanici') {                    // ajan mesajı okudu: sıradan konuşmaya geçer
       sira = sira.filter(m => m.id !== o.id); siraCiz();
       const suruyor = !!canli || durumSimdi === 'calisiyor';
       canliSabitle();
@@ -583,6 +887,9 @@ __NOTLAR__
       if (suruyor) canliBaslat();
       asagi(true); return;
     }
+    if (o.tur === 'evre') { evreYaz(o.evre); return; }
+    if (o.tur === 'alt_arac') { altAdim(o); if (alt) asagi(true); return; }
+    if (o.tur === 'degisiklik') { canliSabitle(); akis().append(degisiklikEl(o.mesaj)); if (alt) asagi(true); return; }
     if (o.tur === 'kesildi' || o.tur === 'bilgi') { canliSabitle(); akis().append(mesajEl({rol: 'sistem', metin: o.not})); if (alt) asagi(true); return; }
     if (o.tur === 'tur_sure') {                     // yanıt bitti; bas doluysa sıradaki mesajla yeni tur başlıyor
       canliSabitle();
@@ -591,18 +898,24 @@ __NOTLAR__
       if (o.bas) { calismaBasi = o.bas; durumGoster('calisiyor'); }
       if (alt) asagi(true); return;
     }
-    if (o.tur === 'basladi') { calismaBasi = o.bas; durumGoster('calisiyor'); if (!canli) canliBaslat(); asagi(true); listeYukle(); return; }
+    if (o.tur === 'basladi') { calismaBasi = o.bas; evre = 'dusunuyor'; durumGoster('calisiyor'); if (!canli) canliBaslat(); asagi(true); listeYukle(); return; }
     if (!canli && ['parca', 'claude', 'arac'].includes(o.tur)) canliBaslat();
-    if (o.tur === 'parca') { canliMetin += o.metin; canliCiz(); return; }
+    if (o.tur === 'parca') { canliMetin += o.metin; if (evre !== 'yaziyor') evreYaz('yaziyor'); canliCiz(); return; }
     if (o.tur === 'claude') {                       // tamamlanan metin bloğu: canlıyı sabitle, yenisine geç
       canli.innerHTML = md(ekliMetin(o)); onizle(canli); canli = null; canliMetin = '';
     } else if (o.tur === 'arac') {
       canliSabitle();
+      kimEkle();
       akis().append(aracEl(o, true));
+      evreYaz('arac');
       canliBaslat();
     } else if (o.tur === 'arac_sonuc') {
       const d = [...akis().querySelectorAll('.m-arac')].reverse().find(x => x.dataset.arac === o.arac_id && !x.querySelector('pre'));
-      if (d) { d.append(el('pre', {text: o.metin})); if (o.hata) d.classList.add('hata'); aracBitti(d, o.sn); }
+      if (d) {
+        d.append(el('pre', {text: o.metin})); if (o.hata) d.classList.add('hata'); aracBitti(d, o.sn);
+        const son = d.querySelector('.alt-son'); if (son) son.remove();
+        if (evre === 'alt') evreYaz('arac'); else altOzet();
+      }
     } else if (o.tur === 'bitti') {
       canliSabitle();
       siraBekliyor = !!o.sira_bekliyor;
@@ -627,8 +940,10 @@ __NOTLAR__
     }
   }
   const taslaklar = new Map();                           // sohbet → yazılmakta olan mesaj (sohbet değişince kaybolmasın)
-  async function sec(id) {
+  async function sec(id, sira) {
     const yeniSecim = id !== secili;
+    const hedef = liste.find(x => x.id === id);
+    if (hedef && !uyeMi && aramaSonuc === null && (hedef.hesap || '') !== hesap) { hesap = hedef.hesap || ''; sakla('sohbet-hesap', hesap); }
     if (id !== secili) {
       if (secili) taslaklar.set(secili, {metin: metin.value, ekler});
       const t = taslaklar.get(id) || {metin: '', ekler: []};
@@ -651,6 +966,10 @@ __NOTLAR__
     } catch (e) { if (no === yoklamaNo) $('#sohbet-hata').textContent = e.message; return; }
     sonraki = veri.olay_sonraki;
     konusmaCiz();
+    if (sira !== undefined && sira !== null) {             // aramadan geldi: bulunan mesaja git
+      const m = akis().querySelector(`[data-sira="${sira}"]`);
+      if (m) { m.scrollIntoView({block: 'center'}); m.classList.add('m-vurgu'); setTimeout(() => m.classList.remove('m-vurgu'), 2300); }
+    }
     yokla(yoklamaNo);
     if (yeniSecim && matchMedia('(min-width: 761px)').matches) $('#metin').focus();
   }
