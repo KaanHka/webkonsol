@@ -92,7 +92,7 @@ apt install python3 screen ttyd caddy
 ## Kurulum
 
 ```bash
-git clone <bu-depo> webkonsol && cd webkonsol
+git clone https://github.com/KaanHka/webkonsol.git && cd webkonsol
 sudo python3 ayar.py kurulum-linki --alan konsol.ornek.com   # ayar + gizli yol + tek kullanımlık kurulum bağlantısı
 sudo ./kur.sh --caddy                                        # /opt/webkonsol, systemd servisleri, Caddy
 ```
