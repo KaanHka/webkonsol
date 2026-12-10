@@ -118,6 +118,10 @@ def tur(mesaj):
         bekle(4 if "uzun komut" in mesaj else 0.05)
         yaz({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "dosya1\ndosya2"}]}})
         oku()
+    if "dosyayı ver:" in mesaj:                          # Claude'un kullanıcıya dosya vermesi
+        yollar = mesaj.split("dosyayı ver:", 1)[1].split()
+        yaz({"type": "assistant", "message": {"content": [{"type": "text", "text":
+             "Hazırladım.\n" + "\n".join(f"[[dosya: {y}]]" for y in yollar)}]}})
     kaydet("assistant", "Bitti")
     yaz({"type": "assistant", "message": {"content": [{"type": "text", "text": "Bitti: **iki** dosya var."}]}})
     if "denetim" in mesaj:                               # Stop kancası geri çevirdi

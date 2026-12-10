@@ -25,6 +25,9 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
 
 - **Sohbet:** Claude Code ile mesajlaşma ekranı. Yanıt canlı akar, çalıştırdığı her komut görünür. Çalışırken
   yazdığın mesaj sıraya girer; durdurabilir, geri alabilir, görsel ve belge ekleyebilirsin.
+- **Claude'dan dosya al:** Claude bir PDF, sunum, tablo ya da görsel hazırladığında dosya mesajın içinde önizlemeli
+  bir kart olarak çıkar. Karta dokununca yeni sekmede açılır, ⤓ ile indirilir. Senin eklediğin dosyalar da aynı
+  kartla görünür. Telegram'dan başlattığın işte dosya bota fotoğraf ya da belge olarak da gelir.
 - **Pano:** proje/karar panosu: Karar bekliyor → Yapılıyor → Sırada → Test → Beklemede → Bitti. Bir sohbette
   birden çok kart olabilir; karttan "Claude'a gönder" ile iş başlatılır.
 - **Terminal:** sunucudaki GNU screen oturumları tarayıcıda (paylaşımlı `screen -x`). Bir sohbeti tek tuşla
@@ -37,7 +40,7 @@ kapanınca bağlam kaybolur. Webkonsol bu üç sorunu çözer:
 Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz Türkçe.
 
 > **English.** Webkonsol is a self-hosted web panel for running **Claude Code on your own Linux server from a
-> browser or phone**. It combines a chat UI for Claude Code (live tool calls, message queue, attachments), a
+> browser or phone**. It combines a chat UI for Claude Code (live tool calls, message queue, attachments, and files Claude makes for you shown as preview cards), a
 > project/decision board that Claude **maintains by itself** (it opens, moves and closes cards and asks you
 > multiple-choice questions), persistent Markdown memory so work survives session restarts, a browser terminal for
 > GNU screen sessions (a chat can be continued in the terminal and vice versa), a Telegram bot, and invite-only extra
@@ -53,6 +56,10 @@ Yalnız Python standart kütüphanesiyle yazıldı, bağımlılık yok. Arayüz 
 **Pano:** proje sekmeleri, karar bekleyenler, sütunlar
 
 ![Pano](docs/pano.png)
+
+**Dosya kartları:** Claude'un hazırladığı görsel, sunum, tablo ve metin; dokun aç, ⤓ indir
+
+![Dosya kartları](docs/dosya-kartlari.png)
 
 ## Nasıl çalışır
 
@@ -129,7 +136,12 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
   "Hemen gönder" (Shift+Enter) süren yanıtı keser.
 - "Geri al" konuşmayı o mesajın öncesine sarar (dosya değişiklikleri geri alınmaz).
 - Görsel (PNG/JPEG/GIF/WebP) ve belge (PDF, Office, OpenDocument, RTF, metin; 20 MB) eklenebilir. Tür içerikten
-  denetlenir, makrolu Office dosyası reddedilir, belgeler tarayıcıda çalıştırılmaz, yalnız indirilir.
+  denetlenir, makrolu Office dosyası reddedilir, Office belgeleri tarayıcıda açılmaz, yalnız indirilir.
+- Claude dosya vermek için yanıtına kendi satırında `[[dosya: /mutlak/yol]]` yazar; sunucu dosyayı aynı denetimden
+  geçirip sohbete ekler, satırın yerine kart koyar. Eklenemeyen dosya için mesaja kısa bir uyarı düşer. Üye
+  hesabında dosya üyenin kendisi olarak okunur, yalnız onun okuyabildiği dosya verilebilir.
+- Kartlarda görselin küçük resmi, PDF ve metnin ilk sayfası görünür; Office dosyaları tür etiketiyle çıkar. PDF
+  tarayıcının kendi görüntüleyicisinde, metin `sandbox` içinde düz metin olarak açılır.
 - "Screen oluştur / Screen'e gir" aynı konuşmayı terminalde açar; web'den ve terminalden sırayla aynı konuşma sürer.
 - İzin modu `auto`: riskli komutları Claude Code'un sınıflandırıcısı durdurur, Claude bunu sohbette söyler.
 - Aynı anda en çok 3 Claude süreci; fazlası sırada bekler.

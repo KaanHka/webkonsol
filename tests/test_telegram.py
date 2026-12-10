@@ -35,6 +35,10 @@ class SahteBot(telegram_bot.Bot):
             return b"%PDF-1.4 " + file_id.encode()
         return b"\x89PNG\r\n\x1a\n" + file_id.encode()
 
+    def _api_dosya(self, yontem, alanlar, alan, isim, veri):
+        self.cagrilar.append((yontem, {**alanlar, alan: (isim, veri)}))
+        return {"message_id": 5000 + len(self.cagrilar)}
+
     def mesajlar(self):
         return [v for y, v in self.cagrilar if y == "sendMessage"]
 
@@ -210,6 +214,32 @@ class TelegramTest(unittest.TestCase):
         self.assertIn("1 araç", yanit["text"])
         self.assertTrue(yanit["reply_markup"]["inline_keyboard"][0][0]["url"].endswith(f"/kok-deneme/sohbet#{sid}"))
         self.assertEqual(self.sv.sohbet.getir(sid)["mesajlar"][0]["kaynak"], "telegram")
+
+    def test_claude_dosyasi_belge_olarak_gelir(self):
+        self.eslestir()
+        pdf = Path(self.gecici.name) / "sunum.pdf"
+        pdf.write_bytes(b"%PDF-1.4 sunum")
+        self.bot.isle(guncelleme(f"dosyayı ver: {pdf}"))
+        sid = self.bot.ayar["aktif_sohbet"]
+        self.assertTrue(self.bekle(lambda: any(y == "sendDocument" for y, _ in self.bot.cagrilar)))
+        yanit = next(m for m in self.bot.mesajlar() if "Hazırladım" in m["text"])
+        self.assertNotIn("[[dosya:", yanit["text"])
+        self.assertIn("📎 sunum.pdf", yanit["text"])
+        self.assertNotIn("[[ek:", yanit["text"])
+        belge = next(v for y, v in self.bot.cagrilar if y == "sendDocument")
+        self.assertEqual((belge["chat_id"], belge["document"]), (str(SAHIP), ("sunum.pdf", b"%PDF-1.4 sunum")))
+        self.assertFalse(any(y == "sendPhoto" for y, _ in self.bot.cagrilar))
+        num = max(int(k) for k in self.bot.durum["yanit"])
+        self.assertEqual(self.bot.durum["yanit"][str(num)], sid)       # belgeyi yanıtlayınca o sohbete gider
+
+    def test_claude_gorseli_foto_olarak_gelir(self):
+        self.eslestir()
+        png = Path(self.gecici.name) / "grafik.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 50)
+        self.bot.isle(guncelleme(f"dosyayı ver: {png}"))
+        self.assertTrue(self.bekle(lambda: any(y == "sendPhoto" for y, _ in self.bot.cagrilar)))
+        foto = next(v for y, v in self.bot.cagrilar if y == "sendPhoto")
+        self.assertEqual(foto["photo"][0], "gorsel.png")
 
     def test_calisirken_yazilan_siraya_girer(self):
         self.eslestir()

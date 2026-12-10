@@ -170,7 +170,7 @@ try {
   kontrol('görsel konuşmada yüklendi (2000 px\'e küçültülmüş)', await kosul(() => s.evaluate(() => { const i = [...document.querySelectorAll('.m-kullanici img')].pop(); return i && i.naturalWidth === 2000; })));
   await bosta();
   await s.screenshot({ path: `${CIKTI}/sohbet-gorsel.png` });
-  const gorselUrl = await s.evaluate(() => [...document.querySelectorAll('.m-kullanici img')].pop().src);
+  const gorselUrl = await s.evaluate(() => new URL([...document.querySelectorAll('.m-kullanici img')].pop().dataset.onizle, location.href).href);
   const svg = await s.evaluate(u => fetch(u.replace(/gorsel\/.*/, 'gorsel'), { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: '<svg onload=alert(1)>' }).then(r => r.status).catch(() => 0), gorselUrl);
   kontrol('sunucu görsel olmayanı reddetti', svg === 400, String(svg));
   hatalar.splice(0, hatalar.length, ...hatalar.filter(h => !h.includes('400')));      // beklenen ret
@@ -184,11 +184,31 @@ try {
   hatalar.splice(0, hatalar.length, ...hatalar.filter(h => !h.includes('400')));
   await s.screenshot({ path: `${CIKTI}/sohbet-belge.png` });
   await s.fill('#metin', 'şunu oku'); await s.press('#metin', 'Enter');
-  const belge = s.locator('.m-kullanici a.belge');
+  const belge = s.locator('.m-kullanici a.ek-indir[download$=".pdf"]');
   await belge.waitFor(); await bosta();
   const iner = await s.evaluate(u => fetch(u).then(r => [r.status, r.headers.get('content-type'), r.headers.get('content-disposition')]), await belge.getAttribute('href'));
   kontrol('belge yalnız indirme olarak veriliyor', iner[0] === 200 && iner[1] === 'application/octet-stream' && iner[2].startsWith('attachment'), iner.join(' '));
   await s.screenshot({ path: `${CIKTI}/sohbet-belge2.png` });
+  // Claude'un verdiği dosya: yanıttaki [[dosya: …]] satırı indirme kartına döner
+  const sunum = `${CIKTI}/Sunum-taslak.pdf`;
+  fs.writeFileSync(sunum, '%PDF-1.4 sunum');
+  const resim = `${CIKTI}/kucuk.png`;
+  fs.writeFileSync(resim, png);
+  await s.fill('#metin', `araçsız dosyayı ver: ${sunum} ${resim}`); await s.press('#metin', 'Enter');
+  const verilen = s.locator('.m-claude .ek-kart').first();
+  kontrol('Claude dosyası indirme kartı oldu', await kosul(async () => (await verilen.count()) === 1 && (await verilen.textContent()).includes('Sunum-taslak.pdf') && (await verilen.locator('iframe').count()) === 1));
+  await bosta();
+  kontrol('dosya satırı metinde görünmüyor', !(await s.locator('.m-claude').allTextContents()).some(t => t.includes('[[dosya:')));
+  kontrol('görsel kartında küçük resim yüklendi', await kosul(() => s.evaluate(() => { const i = document.querySelector('.m-claude .ek-kart img'); return !!i && i.src.startsWith('blob:') && i.naturalWidth > 0; })));
+  kontrol('ek satırı metinde görünmüyor', !(await s.locator('.m-claude').allTextContents()).some(t => t.includes('[[ek:')));
+  const acHref = await verilen.locator('a.ek-ac').getAttribute('href');
+  const acilan = await s.evaluate(u => fetch(u).then(r => [r.status, r.headers.get('content-type'), r.headers.get('content-disposition')]), acHref);
+  kontrol('kart tıklanınca PDF tarayıcıda açılıyor', acilan[0] === 200 && acilan[1] === 'application/pdf' && acilan[2].startsWith('inline'), acilan.join(' '));
+  const cikan = await s.evaluate(u => fetch(u).then(async r => [r.status, r.headers.get('content-disposition'), await r.text()]), await verilen.locator('a.ek-indir').getAttribute('href'));
+  kontrol('Claude dosyası iniyor', cikan[0] === 200 && cikan[1].includes('Sunum-taslak.pdf') && cikan[2] === '%PDF-1.4 sunum', cikan.join(' '));
+  await s.reload(); await kosul(async () => (await s.locator('.m-claude .ek-kart').count()) === 2);
+  kontrol('yenileyince kartlar duruyor', (await s.locator('.m-claude .ek-kart').count()) === 2);
+  await s.screenshot({ path: `${CIKTI}/sohbet-claude-dosya.png` });
   const toplam = (await kullanici()).length;
 
   // gruplama: göreve ve screen'e bağla

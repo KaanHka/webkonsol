@@ -22,6 +22,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import threading
 import time
@@ -45,6 +46,9 @@ SOHBET_GORSELI = 200
 GORSEL_ADI = re.compile(r"[0-9a-f]{16}\.(png|jpg|gif|webp)")
 GORSEL_TURU = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 SCREEN_ADI = re.compile(r"[A-Za-z0-9._-]{1,64}")
+# Claude'un kullanıcıya verdiği dosya: yanıtta kendi satırında [[dosya: /mutlak/yol]]; sohbete indirme kartı olur
+DOSYA_ISARETI = re.compile(r"^[ \t]*\[\[dosya:[ \t]*([^\]\n]+?)[ \t]*\]\][ \t]*$\n?", re.M)
+MESAJ_DOSYASI = 10
 HAFIZA_DIZINI = os.environ.get("WEBKONSOL_HAFIZA", "/root/memory")   # Claude'un kalıcı notları
 CLAUDE_KAYITLARI = Path(os.environ.get("WEBKONSOL_CLAUDE_KAYITLARI", "/root/.claude/projects"))
 DENETIM_BASI = "Stop hook feedback:\\nTur sonu denetimi (webkonsol)"     # json.dumps'lı hâli
@@ -66,6 +70,12 @@ SISTEM_NOTU = (
     "yalnız senin yazdığın metni ve çalıştırdığın araçların kısa özetini görüyor. Yanıtları kısa ve sohbet "
     "biçiminde yaz; kullanıcıdan bir karar ya da onay gerekiyorsa bunu açıkça sor ve yanıtını bekle. Bir işlem izin "
     "denetimine takılırsa ne olduğunu ve neden gerektiğini söyle. " + PANO_KURALI + " " + HAFIZA_KURALI)
+DOSYA_KURALI = (
+    "Kullanıcıya dosya vermen gerekirse (PDF, sunum, Word, Excel, metin ya da görsel) dosyayı oluştur ve yanıtında "
+    "ayrı bir satıra `[[dosya: /mutlak/yol]]` yaz; sohbette indirme kartı olur, Telegram'dan gelen işte belge olarak "
+    "da gider. Türler: pdf, docx, xlsx, pptx, odt, ods, odp, rtf, txt, md, csv, json, png, jpg, gif, webp; en çok 20 MB, "
+    "makrolu Office olmaz. Kullanıcı sunucudaki yolları göremez, dosyayı ancak böyle alır.")
+SISTEM_NOTU += " " + DOSYA_KURALI
 # Claude yanıtı bitirirken Pano ve hafıza güncel mi diye bakılır (pano.tur_sonu); eksikse bir kez geri çevrilir.
 KANCALAR = json.dumps({"hooks": {"Stop": [{"hooks": [{
     "type": "command", "command": f"/usr/bin/python3 {shlex.quote(str(Path(__file__).resolve().with_name('pano.py')))} tur-sonu",
@@ -680,6 +690,63 @@ class Yonetici:
                 f.write(veri)
             return ad
 
+    @staticmethod
+    def _cikis_oku(hesap: str | None, yol: str) -> bytes:
+        """Claude'un verdiği dosyanın içeriği. Üye hesabında dosya üyenin kendisi olarak okunur: yalnız onun
+        okuyabildiği dosya verilebilir."""
+        if not os.path.isabs(yol):
+            raise SohbetHatasi("yol mutlak olmalı")
+        if hesap:
+            try:
+                r = subprocess.run(["runuser", "-u", hesap, "--", "head", "-c", str(dosya.BOYUT + 1), "--", yol],
+                                   capture_output=True, timeout=30)
+            except subprocess.TimeoutExpired:
+                raise SohbetHatasi("okunamadı") from None
+            if r.returncode:
+                raise SohbetHatasi("okunamadı")
+            return r.stdout
+        try:
+            fd = os.open(yol, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            raise SohbetHatasi("bulunamadı") from None
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise SohbetHatasi("düz dosya değil")
+            with os.fdopen(fd, "rb", closefd=False) as f:
+                return f.read(dosya.BOYUT + 1)
+        except OSError:
+            raise SohbetHatasi("okunamadı") from None
+        finally:
+            os.close(fd)
+
+    def cikis_dosyalari(self, sid: str, metin: str) -> tuple[str, list[str]]:
+        """Yanıttaki [[dosya: …]] satırlarını sohbete ek olarak kaydeder; (temiz metin, ek adları).
+        Eklenemeyen dosya metinde kısa bir notla belirtilir."""
+        hesap = (self.sohbetler.get(sid) or {}).get("hesap")
+        adlar, notlar, satirlar = [], [], {}
+        for yol in DOSYA_ISARETI.findall(metin):
+            isim = os.path.basename(yol) or yol
+            try:
+                if len(adlar) >= MESAJ_DOSYASI:
+                    raise SohbetHatasi(f"bir yanıtta en çok {MESAJ_DOSYASI} dosya")
+                veri = self._cikis_oku(hesap, yol)
+                uzanti = gorsel_uzantisi(veri)
+                if uzanti and isim.lower().rpartition(".")[2] in ("png", "jpg", "jpeg", "gif", "webp"):
+                    if len(veri) > dosya.BOYUT:
+                        raise SohbetHatasi("çok büyük (en çok 20 MB)")
+                    adlar.append(self._ek_yaz(sid, f"{secrets.token_hex(8)}.{uzanti}", veri))
+                else:
+                    adlar.append(self.dosya_ekle(sid, isim, veri))
+                satirlar[yol] = f"[[ek:{adlar[-1]}]]"
+            except (SohbetHatasi, dosya.DosyaHatasi) as h:
+                notlar.append(f"⚠️ {isim} eklenemedi: {h}")
+            except Exception as h:                      # beklenmeyen hata yanıt akışını bozmasın
+                notlar.append(f"⚠️ {isim} eklenemedi: {type(h).__name__}")
+        # eklenen dosya yerinde [[ek:<ad>]] satırı olur (web onu önizlemeli karta çevirir), eklenemeyen satır silinir
+        temiz = DOSYA_ISARETI.sub(lambda m: satirlar.get(m.group(1).strip(), "") and satirlar[m.group(1).strip()] + "\n",
+                                  metin).strip()
+        return "\n\n".join(x for x in [temiz, *notlar] if x), adlar
+
     def gorsel_yolu(self, sid: str, ad: str) -> Path:
         yol = self.dizin / f"{sid}.gorsel" / ad
         if sid not in self.sohbetler or not (GORSEL_ADI.fullmatch(ad) or dosya.AD.fullmatch(ad)) or not yol.is_file():
@@ -1040,9 +1107,15 @@ class Yonetici:
                                     s["mesajlar"].append({"rol": "sistem", "metin": metin, "zaman": simdi_iso()})
                                 self._olay(sid, {"tur": "bilgi", "not": metin})
                                 continue
+                            ekler = []
+                            if "[[dosya:" in metin:
+                                metin, ekler = self.cikis_dosyalari(sid, metin)
+                            m = {"rol": "claude", "metin": metin, "zaman": simdi_iso()}
+                            if ekler:
+                                m["gorseller"] = ekler
                             with self._kilit:
-                                s["mesajlar"].append({"rol": "claude", "metin": metin, "zaman": simdi_iso()})
-                            self._olay(sid, {"tur": "claude", "metin": metin})
+                                s["mesajlar"].append(m)
+                            self._olay(sid, {"tur": "claude", "metin": metin, **({"gorseller": ekler} if ekler else {})})
                         elif blok.get("type") == "tool_use":
                             ozet = arac_ozeti(blok.get("name", ""), blok.get("input") or {})
                             m = {"rol": "arac", "ad": blok.get("name", ""), "metin": ozet, "zaman": simdi_iso(),

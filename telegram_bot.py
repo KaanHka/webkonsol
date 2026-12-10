@@ -59,8 +59,12 @@ class TelegramHatasi(Exception):
     pass
 
 
+EK_SATIRI = re.compile(r"\[\[ek:([0-9a-f]{16})(?:-([^\]\n]+)|\.\w+)\]\]")
+
+
 def md_html(metin: str) -> str:
     """Claude'un markdown'ını Telegram HTML'ine çevirir (önce kaçış, sonra sınırlı biçim)."""
+    metin = EK_SATIRI.sub(lambda m: "📎 " + (m.group(2) or "görsel"), metin or "")   # dosyanın kendisi ayrıca gider
     parcalar = re.split(r"(```[\s\S]*?(?:```|$))", metin or "")
     cikti = []
     for p in parcalar:
@@ -341,6 +345,57 @@ class Bot:
         if s["id"] != self.ayar.get("aktif_sohbet"):
             dugmeler.insert(0, {"text": "Bu sohbete gir", "callback_data": f"c:{s['id']}"})
         self.yaz(f"{baslik}\n{govde}", [dugmeler], sid=s["id"])
+        for m in yanit:                                  # Claude'un verdiği dosyalar belge olarak gelir
+            for ad in m.get("gorseller") or []:
+                try:
+                    veri = self.sv.sohbet.gorsel_yolu(s["id"], ad).read_bytes()
+                    belge = bool(belgeler.AD.fullmatch(ad))
+                    isim = ad[17:] if belge else f"gorsel.{ad.rpartition('.')[2]}"
+                    self._dosya_yolla(isim, veri, s["id"], foto=not belge and len(veri) <= 10_000_000)
+                except (sohbetler.SohbetHatasi, TelegramHatasi, OSError) as h:
+                    self.yaz(f"<i>{html.escape(ad[17:] or ad)} gönderilemedi: {html.escape(str(h))}</i>", sid=s["id"])
+
+    def _dosya_yolla(self, isim: str, veri: bytes, sid: str | None = None, foto: bool = False) -> None:
+        """Görsel fotoğraf olarak (sohbette önizlemeli), öteki dosyalar belge olarak gider."""
+        if foto:
+            try:
+                sonuc = self._api_dosya("sendPhoto", {"chat_id": str(self.sahip)}, "photo", isim, veri)
+            except TelegramHatasi:                      # Telegram fotoğrafı kabul etmezse (boyut/oran) belge olarak
+                foto = False
+        if not foto:
+            sonuc = self._api_dosya("sendDocument", {"chat_id": str(self.sahip)}, "document", isim, veri)
+        if sid and isinstance(sonuc, dict) and sonuc.get("message_id"):
+            harita = self.durum.setdefault("yanit", {})
+            harita[str(sonuc["message_id"])] = sid
+            for eski in list(harita)[:-YANIT_HARITASI]:
+                harita.pop(eski, None)
+            self._durum_yaz()
+
+    def _api_dosya(self, yontem: str, alanlar: dict, alan: str, isim: str, veri: bytes) -> dict | bool:
+        """multipart/form-data ile dosya yükleyen API çağrısı."""
+        sinir = "----webkonsol" + hashlib.sha256(veri[:4096] + isim.encode()).hexdigest()[:24]
+        govde = b""
+        for k, v in alanlar.items():
+            govde += (f"--{sinir}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").encode()
+        guvenli = re.sub(r'["\\\r\n]', "_", isim)                  # ad zaten temizlenmiş; başlığı bozmasın
+        govde += (f"--{sinir}\r\nContent-Disposition: form-data; name=\"{alan}\"; filename=\"{guvenli}\"\r\n"
+                  "Content-Type: application/octet-stream\r\n\r\n").encode()
+        govde += veri + f"\r\n--{sinir}--\r\n".encode()
+        istek = urllib.request.Request(f"https://api.telegram.org/bot{self.token}/{yontem}", data=govde,
+                                       headers={"Content-Type": f"multipart/form-data; boundary={sinir}"})
+        try:
+            with urllib.request.urlopen(istek, timeout=120) as r:
+                yanit = json.load(r)
+        except urllib.error.HTTPError as h:
+            try:
+                yanit = json.load(h)
+            except Exception:
+                raise TelegramHatasi(f"HTTP {h.code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as h:
+            raise TelegramHatasi(type(h).__name__) from None
+        if not yanit.get("ok"):
+            raise TelegramHatasi(str(yanit.get("description") or "bilinmeyen hata"))
+        return yanit.get("result")
 
     @staticmethod
     def _gecen(s: dict) -> str:

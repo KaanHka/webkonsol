@@ -342,7 +342,7 @@ class Istek(BaseHTTPRequestHandler):
 
     def _html(self, kod: int, sayfa: str, nonce: str, basliklar=()) -> None:
         csp = (f"default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; "
-               "img-src 'self' data:; frame-src 'self'; connect-src 'self'; base-uri 'none'; "
+               "img-src 'self' data: blob:; frame-src 'self'; connect-src 'self'; base-uri 'none'; "
                "form-action 'self'; frame-ancestors 'self'; object-src 'none'")
         self._gonder(kod, sayfa.encode("utf-8"), "text/html; charset=utf-8",
                      (("Content-Security-Policy", csp), *basliklar))
@@ -918,6 +918,13 @@ class Istek(BaseHTTPRequestHandler):
                     return self._json(200, yon.getir(sid))
                 if len(parca) == 6 and parca[4] == "gorsel":
                     yol = yon.gorsel_yolu(sid, unquote(parca[5]))
+                    goster = (parse_qs(sorgu).get("goster") or [""])[0] == "1"
+                    if goster and yol.suffix == ".pdf":                 # önizleme: PDF tarayıcının kendi görüntüleyicisinde
+                        return self._gonder(200, yol.read_bytes(), "application/pdf",
+                                            (("Content-Disposition", "inline; filename*=UTF-8''" + quote(yol.name[17:], safe="")),))
+                    if goster and yol.suffix[1:] in dosya.METIN:        # metin: düz yazı, betik çalışmaz
+                        return self._gonder(200, yol.read_bytes(), "text/plain; charset=utf-8",
+                                            (("Content-Security-Policy", "default-src 'none'; sandbox"),))
                     if yol.suffix[1:] not in sohbet.GORSEL_TURU:        # belge: tarayıcıda açılmaz, yalnız iner
                         return self._gonder(200, yol.read_bytes(), "application/octet-stream",
                                             (("Content-Security-Policy", "default-src 'none'; sandbox"),

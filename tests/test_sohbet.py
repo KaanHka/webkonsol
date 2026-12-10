@@ -301,6 +301,29 @@ class SohbetTest(unittest.TestCase):
 
     PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 50
 
+    def test_claude_dosya_verir(self):
+        """Yanıttaki [[dosya: …]] satırı sohbete indirilebilir ek olur; satır metinden silinir."""
+        rapor, resim, kotu = self.d / "Rapor-2026.pdf", self.d / "grafik.png", self.d / "betik.sh"
+        rapor.write_bytes(b"%PDF-1.4 deneme")
+        resim.write_bytes(self.PNG)
+        kotu.write_text("rm -rf /")
+        s = self.yon.olustur("Dosyalı", "/tmp")
+        self.yon.gonder(s["id"], f"dosyayı ver: {rapor} {resim} {kotu} {self.d}/yok.pdf {self.d} goreli.pdf", "web")
+        olaylar = bekle_bitsin(self.yon, s["id"])
+        m = [x for x in self.yon.getir(s["id"])["mesajlar"] if x["rol"] == "claude" and x.get("gorseller")][-1]
+        self.assertNotIn("[[dosya:", m["metin"])
+        self.assertIn(f"[[ek:{m['gorseller'][0]}]]\n[[ek:{m['gorseller'][1]}]]", m["metin"])   # web karta çevirir
+        self.assertTrue(m["metin"].startswith("Hazırladım."))
+        for parca in ("betik.sh eklenemedi", "yok.pdf eklenemedi: bulunamadı", "eklenemedi: düz dosya değil",
+                      "goreli.pdf eklenemedi: yol mutlak olmalı"):
+            self.assertIn(parca, m["metin"])
+        belge, gorsel = m["gorseller"]
+        self.assertRegex(belge, r"^[0-9a-f]{16}-Rapor-2026\.pdf$")
+        self.assertRegex(gorsel, r"^[0-9a-f]{16}\.png$")
+        self.assertEqual(self.yon.gorsel_yolu(s["id"], belge).read_bytes(), b"%PDF-1.4 deneme")
+        self.assertTrue(any(o["tur"] == "claude" and o.get("gorseller") == [belge, gorsel] for o in olaylar))
+        self.assertIn("[[dosya: /mutlak/yol]]", sohbet.SISTEM_NOTU)
+
     def test_gorsel(self):
         s = self.yon.olustur("Görsel", "/tmp")
         ad = self.yon.gorsel_ekle(s["id"], self.PNG)

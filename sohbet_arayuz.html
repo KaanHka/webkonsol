@@ -92,6 +92,22 @@ body.uye label:has(> select[name="screen"]){display:none}
 .m-sar:hover .m-islem,.m-sar:focus-within .m-islem{opacity:1}
 @media (hover:none){.m-islem{opacity:1}}
 .m-claude{line-height:1.6;word-break:break-word}
+.m-claude .gorseller{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 .65em}
+.m-claude .gorseller a{border-bottom:0}
+.ek-kartlar{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 .65em;white-space:normal}
+.m-kullanici .ek-kartlar{margin:2px 0 8px}
+.m-kullanici .ek-kartlar:last-child{margin-bottom:2px}
+.ek-kart{width:220px;border:1px solid var(--cizgi2);border-radius:9px;overflow:hidden;background:var(--yuzey)}
+.ek-on{position:relative;height:140px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ek-on img{width:100%;height:100%;object-fit:cover;display:block}
+.ek-on iframe{position:absolute;top:0;left:0;width:200%;height:200%;transform:scale(.5);transform-origin:0 0;border:0;pointer-events:none;background:#fff;color-scheme:light}
+.ek-tur{font-family:var(--mono);font-size:20px;color:var(--soluk);text-transform:uppercase}
+.ek-kart a.ek-ac{position:absolute;inset:0;border:0}
+.ek-alt{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;border-top:1px solid var(--cizgi)}
+.ek-ad{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ek-kart a.ek-indir{border:0;color:var(--soluk);font-size:15px;line-height:1;padding:2px}
+.ek-kart a.ek-indir:hover{color:var(--odak)}
+.m-claude .gorseller img{display:block;max-width:260px;max-height:220px;border-radius:7px;border:1px solid var(--cizgi)}
 .m-claude p{margin:0 0 .65em}
 .m-claude p:last-child{margin-bottom:0}
 .m-claude ul,.m-claude ol{margin:0 0 .65em;padding-left:1.4em}
@@ -294,6 +310,27 @@ __NOTLAR__
     return '<table><thead><tr>' + hucreler(bas).map(h => '<th>' + satirIci(h) + '</th>').join('') + '</tr></thead><tbody>' +
       diger.map(r => '<tr>' + hucreler(r).map(h => '<td>' + satirIci(h) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
   }
+  // Claude'un verdiği dosya: metinde kendi satırında [[ek:<ad>]]; önizlemeli kart (tıkla: aç, simge: indir)
+  const EK = /^\s*\[\[ek:([0-9a-f]{16}(?:-[\w .()-]+\.[a-z0-9]+|\.(?:png|jpg|gif|webp)))\]\]\s*$/;
+  const METIN_TURU = ['txt', 'md', 'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'log', 'sql', 'ini', 'srt'];
+  function ekKart(ad) {
+    const u = gorselYolu(ad), tur = ad.split('.').pop(), belge = belgeMi(ad), isim = belge ? ad.slice(17) : 'görsel.' + tur;
+    const izle = tur === 'pdf' || METIN_TURU.includes(tur), ac = izle ? u + '?goster=1' : u;
+    const on = !belge ? `<img data-onizle="${kacis(u)}" alt="">`
+      : izle ? `<iframe src="${kacis(ac)}" loading="lazy" tabindex="-1" title="${kacis(isim)}"></iframe>` : `<span class="ek-tur">${kacis(tur)}</span>`;
+    return `<div class="ek-kart"><div class="ek-on">${on}<a class="ek-ac" href="${kacis(ac)}" target="_blank" rel="noopener" title="Aç"></a></div>`
+      + `<div class="ek-alt"><span class="ek-ad" title="${kacis(isim)}">${kacis(isim)}</span>`
+      + `<a class="ek-indir" href="${kacis(u)}" download="${kacis(isim)}" title="İndir">⤓</a></div></div>`;
+  }
+  // küçük resim fetch ile çekilip blob olarak verilir (bazı tarayıcılarda <img src> isteği oturumla gelmiyordu)
+  const onizlemeler = new Map();
+  function onizle(kok) {
+    for (const i of kok.querySelectorAll('img[data-onizle]')) {
+      const u = i.dataset.onizle;
+      if (!onizlemeler.has(u)) onizlemeler.set(u, fetch(u, {credentials: 'same-origin'}).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => URL.createObjectURL(b)));
+      onizlemeler.get(u).then(b => { const alt = altta(260); i.src = b; if (alt) i.onload = () => asagi(true); }, () => { onizlemeler.delete(u); i.replaceWith(el('span', {class: 'ek-tur', text: u.split('.').pop()})); });
+    }
+  }
   function md(metin) {
     let html = '';
     for (const parca of (metin || '').split(/(```[\s\S]*?(?:```|$))/g)) {
@@ -312,10 +349,14 @@ __NOTLAR__
           html += (sirali ? '<ol>' : '<ul>') + ogeler.map(o => '<li>' + satirIci(o) + '</li>').join('') + (sirali ? '</ol>' : '</ul>');
           continue;
         }
+        if (EK.test(s)) {
+          const k = []; while (i < satirlar.length && (EK.test(satirlar[i]) || !satirlar[i].trim())) { const m = satirlar[i++].match(EK); if (m) k.push(ekKart(m[1])); }
+          html += '<div class="ek-kartlar">' + k.join('') + '</div>'; continue;
+        }
         if (BASLIK.test(s)) { html += '<p class="md-baslik">' + satirIci(s.replace(BASLIK, '')) + '</p>'; i++; continue; }
         if (!s.trim()) { i++; continue; }
         const p = [];
-        while (i < satirlar.length && satirlar[i].trim() && !TABLO.test(satirlar[i]) && !LISTE.test(satirlar[i]) && !BASLIK.test(satirlar[i])) p.push(satirlar[i++]);
+        while (i < satirlar.length && satirlar[i].trim() && !TABLO.test(satirlar[i]) && !LISTE.test(satirlar[i]) && !BASLIK.test(satirlar[i]) && !EK.test(satirlar[i])) p.push(satirlar[i++]);
         html += '<p>' + p.map(satirIci).join('<br>') + '</p>';
       }
     }
@@ -396,10 +437,11 @@ __NOTLAR__
   const gorselYolu = ad => `${KOK}/sohbet/s/${secili}/gorsel/${encodeURIComponent(ad)}`;
   const belgeMi = ad => ad[16] === '-';                  // belge: <16 hane>-<özgün ad>; görsel: <16 hane>.<uzantı>
   const belgeIci = isim => [el('span', {class: 'tur', text: isim.split('.').pop()}), el('span', {class: 'isim', text: isim, title: isim})];
-  function gorsellerEl(adlar) {
-    return adlar && adlar.length ? el('div', {class: 'gorseller'}, adlar.map(a => belgeMi(a) ? el('a', {class: 'belge', href: gorselYolu(a), download: a.slice(17)}, belgeIci(a.slice(17))) : el('a', {href: gorselYolu(a), target: '_blank', rel: 'noopener'},
-      el('img', {src: gorselYolu(a), alt: 'Eklenen görsel', onload: () => { if (altta(260)) asagi(true); }})))) : null;
+  function gorsellerEl(adlar) {                          // kullanıcının eklediği görsel ve belgeler: Claude'unkilerle aynı kart
+    if (!adlar || !adlar.length) return null;
+    const d = el('div', {class: 'ek-kartlar'}); d.innerHTML = adlar.map(ekKart).join(''); onizle(d); return d;
   }
+  const ekliMetin = m => (m.gorseller || []).reduce((t, a) => t.includes(`[[ek:${a}]]`) ? t : t + `\n[[ek:${a}]]`, m.metin || '');
   function mesajEl(m) {
     if (m.rol === 'kullanici') {
       const sid = secili;
@@ -412,7 +454,7 @@ __NOTLAR__
       }, null, hata => { $('#sohbet-hata').textContent = hata; });
       return el('div', {class: 'm-sar'}, balon, geri);
     }
-    if (m.rol === 'claude') { const d = el('div', {class: 'm-claude'}); d.innerHTML = md(m.metin); return d; }
+    if (m.rol === 'claude') { const d = el('div', {class: 'm-claude'}); d.innerHTML = md(ekliMetin(m)); onizle(d); return d; }
     if (m.rol === 'arac') return aracEl(m);
     return el('div', {class: 'm-sistem' + (/^Hata/.test(m.metin) ? ' hata' : ''), text: m.metin});
   }
@@ -512,8 +554,9 @@ __NOTLAR__
     canli = el('div', {class: 'm-claude'}, el('span', {class: 'yaziyor', text: 'Claude yazıyor'}));
     akis().append(canli);
   }
+  const isaretsiz = m => m.replace(/^[ \t]*\[\[dosya:[^\]\n]*(\]\][ \t]*)?$\n?/gm, '');   // dosya satırı karta dönüşecek
   function canliSabitle() {
-    if (canli && !canliMetin) canli.remove(); else if (canli) canli.innerHTML = md(canliMetin);
+    if (canli && !canliMetin) canli.remove(); else if (canli) canli.innerHTML = md(isaretsiz(canliMetin));
     canli = null; canliMetin = '';
   }
   let cizimBekliyor = false;
@@ -524,7 +567,7 @@ __NOTLAR__
       cizimBekliyor = false;
       if (!canli) return;
       const alt = altta();
-      canli.innerHTML = md(canliMetin) + '<span class="yaziyor"></span>';
+      canli.innerHTML = md(isaretsiz(canliMetin)) + '<span class="yaziyor"></span>';
       if (alt) asagi(true);
     });
   }
@@ -552,7 +595,7 @@ __NOTLAR__
     if (!canli && ['parca', 'claude', 'arac'].includes(o.tur)) canliBaslat();
     if (o.tur === 'parca') { canliMetin += o.metin; canliCiz(); return; }
     if (o.tur === 'claude') {                       // tamamlanan metin bloğu: canlıyı sabitle, yenisine geç
-      canli.innerHTML = md(o.metin); canli = null; canliMetin = '';
+      canli.innerHTML = md(ekliMetin(o)); onizle(canli); canli = null; canliMetin = '';
     } else if (o.tur === 'arac') {
       canliSabitle();
       akis().append(aracEl(o, true));
