@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# /usr/local/bin/goruntu — bir sayfanın ekran görüntüsünü alır (kur.sh yükler). Ajan önce/sonra görseli için kullanır.
+# Kullanım: goruntu <adres | dosya.html> <çıktı.png> [--mobil] [--acik] [--tam] [--bekle ms] [--oturum durum.json]
+# playwright-core: PW_CORE ya da npx önbelleğindeki; node: NODE ya da PATH'teki. Yoksa açıklayıp 1 ile çıkar.
+set -euo pipefail
+[ $# -ge 2 ] || { sed -n '2,4p' "$0" | sed 's/^# //'; exit 2; }
+NODE="${NODE:-$(command -v node || ls -d /opt/node*/bin/node 2>/dev/null | tail -1 || true)}"
+PW_CORE="${PW_CORE:-$(ls -d /root/.npm/_npx/*/node_modules/playwright-core 2>/dev/null | head -1 || true)}"
+[ -x "$NODE" ] && [ -d "$PW_CORE" ] || { echo "goruntu: node ya da playwright-core bulunamadı" >&2; exit 1; }
+export PW_CORE
+exec "$NODE" - "$@" <<'JS'
+const { chromium } = require(process.env.PW_CORE), fs = require('fs'), path = require('path');
+const a = process.argv.slice(2), [adres, cikti] = a, var_ = x => a.includes(x), deger = x => var_(x) ? a[a.indexOf(x) + 1] : undefined;
+(async () => {
+  const t = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
+  try {
+    const s = await (await t.newContext({ viewport: var_('--mobil') ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: var_('--mobil'),
+      deviceScaleFactor: var_('--mobil') ? 2 : 1, colorScheme: var_('--acik') ? 'light' : 'dark', storageState: deger('--oturum') })).newPage();
+    await s.goto(/^(https?|file):/.test(adres) ? adres : 'file://' + fs.realpathSync(adres), { waitUntil: 'load', timeout: 30000 });
+    await s.waitForTimeout(Math.min(Number(deger('--bekle')) || 600, 20000));
+    await s.screenshot({ path: path.resolve(cikti), fullPage: var_('--tam') });
+    console.log(path.resolve(cikti));
+  } finally { await t.close(); }
+})().catch(e => { console.error('goruntu: ' + e.message.split('\n')[0]); process.exit(1); });
+JS

@@ -48,7 +48,7 @@ def disk(yol: str = "/") -> dict | None:
 
 class Izleyici:
     def __init__(self, uyar=None, acik=lambda: True, yol: str = "/"):
-        """uyar(metin): disk uyarısı (Telegram); acik(): özellik açık mı."""
+        """uyar(metin): disk uyarısı (telefon bildirimi); acik(): özellik açık mı."""
         self.uyar, self.acik, self.yol = uyar, acik, yol
         self._onceki = _cpu_zamanlari()
         self.cpu: float | None = None

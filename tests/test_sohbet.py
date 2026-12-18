@@ -4,8 +4,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from unittest import mock
+import gzip
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -79,12 +83,52 @@ class SohbetTest(unittest.TestCase):
         self.assertEqual(oct((self.d / "sohbetler" / f"{s['id']}.json").stat().st_mode & 0o777), "0o600")
         self.assertEqual(self.bildirimler[-1][1], "web")
 
+    def test_arka_plan_isi_bitene_kadar_surec_acik_kalir(self):
+        s = self.yon.olustur("Deneme", "/tmp")
+        self.yon.gonder(s["id"], "arka plan araçsız", "pano")
+        olaylar = bekle_bitsin(self.yon, s["id"])
+        self.assertIn("arka_plan", [o["tur"] for o in olaylar])
+        k = self.yon.getir(s["id"])
+        self.assertEqual(k["durum"], "hazir")
+        metinler = [m.get("metin", "") for m in k["mesajlar"]]
+        self.assertTrue(any(m.startswith("Arka planda 1 iş sürüyor") for m in metinler))
+        self.assertIn("Arka plan işi tamamlandı.", metinler)          # bildirim turu aynı süreçte koştu
+        self.assertEqual(len(self.kayit.read_text().splitlines()), 1)
+        ara = [o for _, _, o in self.bildirimler if o.get("tur") == "tur_bitti"]
+        self.assertEqual(ara[0]["durum"], "calisiyor")                  # bildirim: ilk tur bitti, iş sürüyor
+
+    def test_arka_plan_beklerken_yazilan_mesaj_ayni_surecte(self):
+        s = self.yon.olustur("Deneme", "/tmp")
+        self.yon.gonder(s["id"], "uzun arka plan araçsız", "web")
+        bitis = time.monotonic() + 10
+        while not any(m.get("metin", "").startswith("Arka planda") for m in self.yon.getir(s["id"])["mesajlar"]):
+            self.assertLess(time.monotonic(), bitis)
+            time.sleep(0.05)
+        self.yon.gonder(s["id"], "yankı araçsız ara soru", "web")
+        bekle_bitsin(self.yon, s["id"])
+        metinler = [m.get("metin", "") for m in self.yon.getir(s["id"])["mesajlar"]]
+        self.assertTrue(any("ara soru" in m and m.startswith("Aldım") for m in metinler))
+        self.assertIn("Arka plan işi tamamlandı.", metinler)
+        self.assertEqual(len(self.kayit.read_text().splitlines()), 1)
+
+    def test_arka_plan_suresi_dolunca_surec_kapanir(self):
+        eski, sohbet.ARKA_PLAN_AZAMI_SN = sohbet.ARKA_PLAN_AZAMI_SN, 0.3
+        try:
+            s = self.yon.olustur("Deneme", "/tmp")
+            self.yon.gonder(s["id"], "uzun arka plan araçsız", "web")
+            bekle_bitsin(self.yon, s["id"])
+            k = self.yon.getir(s["id"])
+            self.assertEqual(k["durum"], "hazir")
+            self.assertNotIn("Arka plan işi tamamlandı.", [m.get("metin", "") for m in k["mesajlar"]])
+        finally:
+            sohbet.ARKA_PLAN_AZAMI_SN = eski
+
     def test_ikinci_mesaj_resume(self):
         s = self.yon.olustur("Deneme", "/tmp")
         self.yon.gonder(s["id"], "bir", "web")
         bekle_bitsin(self.yon, s["id"])
         sonra = self.yon.getir(s["id"])["olay_sonraki"]      # ilk yanıtın "bitti" olayını yeniden okuma
-        self.yon.gonder(s["id"], "iki", "telegram")
+        self.yon.gonder(s["id"], "iki", "pano")
         bekle_bitsin(self.yon, s["id"], sonra=sonra)
         argler = [json.loads(x) for x in self.kayit.read_text().splitlines()]
         self.assertIn("--session-id", argler[0])
@@ -92,13 +136,13 @@ class SohbetTest(unittest.TestCase):
         self.assertEqual(argler[0][argler[0].index("--session-id") + 1], argler[1][argler[1].index("--resume") + 1])
         self.assertIn("--permission-mode", argler[0])
         self.assertEqual(argler[0][argler[0].index("--permission-mode") + 1], "auto")
-        self.assertEqual(self.yon.getir(s["id"])["mesajlar"][-4]["kaynak"], "telegram")
+        self.assertEqual(self.yon.getir(s["id"])["mesajlar"][-4]["kaynak"], "pano")
 
     def test_durdurma_sirayi_geri_verir(self):
         s = self.yon.olustur("Uzun", "/tmp")
         self.assertEqual(self.yon.gonder(s["id"], "uyu biraz", "web")["sirada"], 0)
         self.assertEqual(self.yon.gonder(s["id"], "araya", "web")["sirada"], 1)
-        self.assertEqual(self.yon.gonder(s["id"], "bir daha", "telegram")["sirada"], 2)
+        self.assertEqual(self.yon.gonder(s["id"], "bir daha", "pano")["sirada"], 2)
         with self.assertRaises(sohbet.SohbetHatasi):
             self.yon.sil(s["id"])
         time.sleep(0.4)
@@ -124,24 +168,24 @@ class SohbetTest(unittest.TestCase):
     def test_calisirken_yazilan_mesaj_is_arasinda_okunur(self):
         s = self.yon.olustur("Sıra", "/tmp")
         self.yon.gonder(s["id"], "yavaş iş", "web")
-        self.yon.gonder(s["id"], "ek bilgi", "telegram")
+        self.yon.gonder(s["id"], "ek bilgi", "pano")
         disk = json.loads((self.d / "sohbetler" / f"{s['id']}.json").read_text())
         self.assertEqual([m["metin"] for m in disk["sira"]], ["ek bilgi"])       # okunmadan önce diskte
         self.bekle(lambda: self.bildirimler)
         k = self.yon.getir(s["id"])
         self.assertEqual([m["rol"] for m in k["mesajlar"]], ["kullanici", "claude", "arac", "kullanici", "claude"])
         self.assertEqual((k["sira"], k["durum"]), ([], "hazir"))
-        self.assertEqual([b[1] for b in self.bildirimler], ["telegram"])          # tek yanıt, Telegram'a da gider
+        self.assertEqual([b[1] for b in self.bildirimler], ["pano"])          # tek yanıt
         self.assertEqual(len(self.kayit.read_text().splitlines()), 1)
 
     def test_yanit_bitince_siradakiler_sirayla(self):
         s = self.yon.olustur("Sıra", "/tmp")
         self.yon.gonder(s["id"], "yavaş araçsız", "web")
         for m in ("iki", "üç"):
-            self.yon.gonder(s["id"], m, "telegram")
+            self.yon.gonder(s["id"], m, "pano")
         self.bekle(lambda: len(self.bildirimler) == 2)
         self.assertEqual(self.kullanici(s["id"]), ["yavaş araçsız", "iki", "üç"])
-        self.assertEqual([(b[1], b[2]["tur"]) for b in self.bildirimler], [("web", "tur_bitti"), ("telegram", "bitti")])
+        self.assertEqual([(b[1], b[2]["tur"]) for b in self.bildirimler], [("web", "tur_bitti"), ("pano", "bitti")])
         self.assertAlmostEqual(self.yon.getir(s["id"])["maliyet"], 0.01)          # süreç toplamı, tur başına değil
         self.assertEqual(self.yon.calisan, {})
 
@@ -177,7 +221,7 @@ class SohbetTest(unittest.TestCase):
         s = self.yon.olustur("Hemen", "/tmp")
         self.yon.gonder(s["id"], "uyu", "web")
         self.yon.gonder(s["id"], "bir araçsız", "web")
-        mid = self.yon.gonder(s["id"], "iki araçsız", "telegram")["id"]
+        mid = self.yon.gonder(s["id"], "iki araçsız", "pano")["id"]
         time.sleep(0.5)
         self.yon.hemen(s["id"], mid)
         self.bekle(lambda: s["id"] not in self.yon.calisan)
@@ -271,6 +315,88 @@ class SohbetTest(unittest.TestCase):
         self.yolla(s["id"], "iki")
         self.assertEqual(self.kullanici(s["id"]), ["bir", "iki"])
 
+    def test_duzenle_ve_yeniden_uret(self):
+        s = self.yon.olustur("Düzenle", "/tmp")
+        self.yolla(s["id"], "bir")
+        self.yolla(s["id"], "iki")
+        ikinci = [m for m in self.yon.getir(s["id"])["mesajlar"] if m["rol"] == "kullanici"][1]
+        with self.assertRaises(sohbet.SohbetHatasi):
+            self.yon.mesaji_duzenle(s["id"], ikinci["id"], "  ")                    # boş metin: hiçbir şey silinmez
+        self.assertEqual(self.kullanici(s["id"]), ["bir", "iki"])
+        r = self.yon.mesaji_duzenle(s["id"], ikinci["id"], "iki düzeltilmiş")
+        self.assertEqual((r["sirada"], r["geri"]), (0, []))
+        self.bekle(lambda: s["id"] not in self.yon.calisan)
+        self.assertEqual(self.kullanici(s["id"]), ["bir", "iki düzeltilmiş"])
+        a = self.argler()[-1]
+        self.assertIn("--resume-session-at", a)                                  # konuşma o mesajın öncesinden sürdü
+        yanit = lambda: [m["metin"] for m in self.yon.getir(s["id"])["mesajlar"] if m["rol"] == "claude"]
+        once = len(yanit())
+        self.yon.mesaji_duzenle(s["id"], None)                                          # yeniden üret: aynı metin
+        self.bekle(lambda: s["id"] not in self.yon.calisan)
+        self.assertEqual(self.kullanici(s["id"]), ["bir", "iki düzeltilmiş"])
+        self.assertEqual(len(yanit()), once)
+
+    def test_once_sonra(self):
+        s = self.yon.olustur("G", "/tmp")
+        for ad in ("a", "b"):
+            (self.d / f"{ad}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + ad.encode() * 40)
+        self.yolla(s["id"], f"önce sonra: {self.d}/a.png {self.d}/b.png")
+        self.assertIn("Önce/sonra görseli", (a := self.argler()[-1])[a.index("--append-system-prompt") + 1])
+        m = next(x for x in self.yon.getir(s["id"])["mesajlar"] if x.get("karsi"))
+        k = m["karsi"][0]
+        self.assertEqual((m["metin"], k["baslik"], m["gorseller"]), ("Sayfa yenilendi.", "Giriş sayfası", [k["once"], k["sonra"]]))
+        self.assertTrue(self.yon.gorsel_yolu(s["id"], k["once"]).read_bytes().endswith(b"aaaa"))
+        self.yon.once_sonra_karar(s["id"], k["sonra"], False)
+        self.bekle(lambda: s["id"] not in self.yon.calisan)
+        self.assertIn("geri al", self.kullanici(s["id"])[-1])
+        self.assertIn("Önce/sonra görseli: Giriş sayfası (geri alınması istendi)", self.yon.disa_aktar(s["id"]))
+        with self.assertRaises(sohbet.SohbetHatasi):                              # ikinci kez yanıtlanmaz
+            self.yon.once_sonra_karar(s["id"], k["sonra"], True)
+        (self.d / "c.png").write_text("görsel değil")                             # görsel olmayan ya da olmayan dosya: kart yok, not var
+        for kotu in ("c.png", "yok.png"):
+            self.yolla(s["id"], f"önce sonra: {self.d}/a.png {self.d}/{kotu}")
+            son = [x for x in self.yon.getir(s["id"])["mesajlar"] if "Sayfa yenilendi" in x["metin"]][-1]
+            self.assertNotIn("karsi", son)
+            self.assertIn("eklenemedi", son["metin"])
+
+    def test_dallandir(self):
+        s = self.yon.olustur("Ana", "/tmp")
+        for x in ("bir", "iki", "üç"):
+            self.yolla(s["id"], x)
+        asil = json.dumps(self.yon.getir(s["id"])["mesajlar"])
+        iki, uc = [m for m in self.yon.getir(s["id"])["mesajlar"] if m["rol"] == "kullanici"][1:]
+        d = self.yon.dallandir(s["id"], iki["id"])
+        self.assertEqual((d["metin"], self.kullanici(d["id"])), ("iki", ["bir"]))
+        self.assertEqual(self.yon.getir(d["id"])["ad"], "Ana · dal")
+        with self.assertRaises(sohbet.SohbetHatasi):
+            self.yon.screene_hazirla(d["id"])                                     # dal henüz kurulmadı
+        self.yolla(d["id"], "başka iki")
+        a = self.argler()[-1]
+        self.assertEqual(a[a.index("--resume") + 1], s["oturum_id"])
+        self.assertIn("--fork-session", a)
+        self.assertEqual(a[a.index("--session-id") + 1], self.yon.getir(d["id"])["oturum_id"])
+        self.yolla(d["id"], "devam")
+        a = self.argler()[-1]
+        self.assertNotIn("--fork-session", a)                                     # sonraki mesaj kendi kaydından sürer
+        self.assertEqual(a[a.index("--resume") + 1], self.yon.getir(d["id"])["oturum_id"])
+        self.assertEqual(json.dumps(self.yon.getir(s["id"])["mesajlar"]), asil)   # asıl sohbet değişmedi
+        # sondan dal, sonra dalda (kurulmadan) geri alma: kesme yeri asıl oturumda bulunur
+        e = self.yon.dallandir(s["id"])
+        self.assertEqual((e["metin"], self.kullanici(e["id"])), ("", ["bir", "iki", "üç"]))
+        self.assertEqual(self.yon.getir(e["id"])["ad"], "Ana · dal 2")
+        once = self.yon.getir(e["id"])["dal"]["kes"]
+        self.yon.geri_al(e["id"], uc["id"])
+        self.assertNotEqual(self.yon.getir(e["id"])["dal"]["kes"], once)
+        self.yolla(e["id"], "dört")
+        self.assertEqual(self.kullanici(e["id"]), ["bir", "iki", "dört"])
+        self.assertIn("--fork-session", self.argler()[-1])
+        # ilk mesajdan dal: temiz sohbet, metin yazma alanına
+        ilk = next(m for m in self.yon.getir(s["id"])["mesajlar"] if m["rol"] == "kullanici")
+        f = self.yon.dallandir(s["id"], ilk["id"])
+        self.assertEqual((f["metin"], self.yon.getir(f["id"])["mesajlar"]), ("bir", []))
+        with self.assertRaises(sohbet.SohbetHatasi):
+            self.yon.dallandir(s["id"], "yok")
+
     def test_geri_alinamayanlar(self):
         s = self.yon.olustur("Geri", "/tmp")
         with self.assertRaises(sohbet.SohbetHatasi):
@@ -362,6 +488,49 @@ class SohbetTest(unittest.TestCase):
                           ("a.xlsx", self.zip(_ct="", xl__workbook=""))):
             self.yon.dosya_ekle(s["id"], iyi, veri)
 
+    @staticmethod
+    def tar(kip="w", **dosyalar):
+        b = io.BytesIO()
+        with tarfile.open(fileobj=b, mode=kip) as t:
+            for ad, veri in dosyalar.items():
+                bilgi = tarfile.TarInfo(ad.replace("__", "/").replace("_up", ".."))
+                if veri is None:
+                    bilgi.type, bilgi.linkname = tarfile.SYMTYPE, "/etc/passwd"
+                    t.addfile(bilgi)
+                else:
+                    bilgi.size = len(veri)
+                    t.addfile(bilgi, io.BytesIO(veri))
+        return b.getvalue()
+
+    def test_arsiv(self):
+        s = self.yon.olustur("Arşivli", "/tmp")
+        for ad, veri in (("proje.zip", self.zip(src__a_py="print(1)", README_md="x")),
+                         ("yedek.tar", self.tar(a__b_txt=b"x")),
+                         ("yedek.tar.gz", self.tar("w:gz", a_txt=b"x")),
+                         ("yedek.tgz", self.tar("w:gz", a_txt=b"x")),
+                         ("log.gz", gzip.compress(b"satir\n" * 100))):
+            with self.subTest(ad=ad):
+                kayit = self.yon.dosya_ekle(s["id"], ad, veri)
+                self.assertTrue(kayit.endswith(ad), kayit)
+        metin = self.yon._icerik(s["id"], {"metin": "", "gorseller": [kayit]})
+        self.assertIn("Arşivi", metin)
+        eski = dosya.ACILMIS_BOYUT
+        dosya.ACILMIS_BOYUT = 1_000_000
+        self.addCleanup(setattr, dosya, "ACILMIS_BOYUT", eski)
+        bomba = gzip.compress(b"0" * 2_000_000)
+        sembolik = io.BytesIO()
+        with zipfile.ZipFile(sembolik, "w") as z:
+            bilgi = zipfile.ZipInfo("bag")
+            bilgi.external_attr = (0o120777 << 16)
+            z.writestr(bilgi, "/etc/passwd")
+        for ad, veri in (("a.zip", b"PK bozuk"), ("a.zip", b"%PDF-"), ("a.zip", self.zip(**{"..__x": "x"})),
+                         ("a.zip", self.zip(a="0" * 2_000_000)), ("a.zip", sembolik.getvalue()),
+                         ("a.tar", self.tar(_up__x=b"x")), ("a.tar", self.tar(bag=None)), ("a.tar", b"x" * 600),
+                         ("a.tgz", self.tar("w:gz", a=b"0" * 2_000_000)), ("a.gz", bomba), ("a.gz", b"\x1f\x8bbozuk"),
+                         ("a.rar", b"Rar!"), ("a.7z", b"7z")):
+            with self.subTest(ad=ad, veri=veri[:20]), self.assertRaises(sohbet.SohbetHatasi):
+                self.yon.dosya_ekle(s["id"], ad, veri)
+
     def test_belge_reddi(self):
         s = self.yon.olustur("Belgeli", "/tmp")
         eski = dosya.ACILMIS_BOYUT
@@ -416,6 +585,21 @@ class SohbetTest(unittest.TestCase):
         self.yolla(s["id"], "bir")
         a = self.argler()[0]
         self.assertIn("her aşamada hafızaya yaz", a[a.index("--append-system-prompt") + 1])
+
+    def test_beklerken_silinen_sohbet(self):
+        s, sonuc = self.yon.olustur("Silinecek", "/tmp"), []
+
+        def bekleyen():
+            try:
+                sonuc.append(self.yon.olaylari_bekle(s["id"], 10**6, 5.0))
+            except Exception as h:
+                sonuc.append(h)
+        t = threading.Thread(target=bekleyen)
+        t.start()
+        time.sleep(0.2)
+        self.yon.sil(s["id"])
+        t.join(8)
+        self.assertIsInstance(sonuc[0], sohbet.SohbetHatasi)
 
     def test_hatada_sira_bekletilir_devam_edilir(self):
         s = self.yon.olustur("Sıra", "/tmp")
@@ -559,6 +743,83 @@ class SohbetTest(unittest.TestCase):
             self.yon.gonder("00000000", "selam", "web")
         self.yon.sil(s["id"])
         self.assertEqual(self.yon.liste(), [])
+
+    def test_ajan_profili(self):
+        profil = {"ad": "Gözden geçirici", "aciklama": "", "istem": "Değişiklik yapma, yalnız incele.",
+                  "model": "sonnet", "efor": "high", "izin": "salt_okunur"}
+        guncel = dict(profil)
+        self.yon.profil_bul = lambda ad: guncel if ad == guncel["ad"] else None
+        s = self.yon.olustur("P", "/tmp", ek={"profil": profil})
+        self.assertEqual(self.yon.ozet(s)["profil"], "Gözden geçirici")
+        self.yolla(s["id"], "bir")
+        a = self.argler()[-1]
+        self.assertIn("Değişiklik yapma, yalnız incele.", a[a.index("--append-system-prompt") + 1])
+        self.assertEqual(a[a.index("--model") + 1], "sonnet")
+        self.assertEqual(a[a.index("--effort") + 1], "high")
+        self.assertIn("--disallowedTools=Edit,MultiEdit,Write,NotebookEdit,Bash", a)
+        guncel.update(izin="tam", istem="Yeni talimat.")                       # Ayarlar'da değişti: sonraki turdan geçerli
+        self.yon.duzenle(s["id"], {"model": "haiku"})                          # sohbette seçilen model profilinkini ezer
+        self.yolla(s["id"], "iki")
+        a = self.argler()[-1]
+        self.assertIn("Yeni talimat.", a[a.index("--append-system-prompt") + 1])
+        self.assertFalse(any(x.startswith("--disallowedTools") for x in a))
+        self.assertEqual(a[a.index("--model") + 1], "haiku")
+        self.yon.ozellik = lambda ad: ad != "profiller"                        # özellik kapalı: profil yok sayılır
+        self.yolla(s["id"], "üç")
+        self.assertNotIn("Yeni talimat.", self.argler()[-1][self.argler()[-1].index("--append-system-prompt") + 1])
+        import ozellik
+        with self.assertRaises(ValueError):
+            ozellik.profilleri_temizle([{"ad": "a", "izin": "kök"}], sohbet.MODELLER, sohbet.EFORLAR)
+        with self.assertRaises(ValueError):
+            ozellik.profilleri_temizle([{"ad": "A"}, {"ad": "a"}], sohbet.MODELLER, sohbet.EFORLAR)
+        self.assertEqual(ozellik.profilleri_temizle([{"ad": " x  y "}, {}], sohbet.MODELLER, sohbet.EFORLAR)[0]["ad"], "x y")
+
+    def test_beceri_onerisi(self):
+        becdir = self.d / "beceriler"; becdir.mkdir()
+        eski = sohbet.BECERI_DIZINI
+        sohbet.BECERI_DIZINI = becdir
+        try:
+            s = self.yon.olustur("B", "/tmp")
+            self.yolla(s["id"], "beceri öner")
+            self.assertIn("Öğrenen beceriler", (a := self.argler()[-1])[a.index("--append-system-prompt") + 1])
+            m = next(x for x in self.yon.getir(s["id"])["mesajlar"] if x["rol"] == "claude" and "Sorunu çözdüm" in x["metin"])
+            self.assertNotIn("[[beceri-oner", m["metin"])
+            self.assertEqual(m["beceri"], {"ad": "nginx-502-teshisi", "aciklama": "502 hatasında upstream ve log sırasıyla teşhis"})
+            with self.assertRaises(sohbet.SohbetHatasi):
+                self.yon.beceri_karar(s["id"], "baska", True)
+            self.yon.beceri_karar(s["id"], "nginx-502-teshisi", True)
+            self.bekle(lambda: s["id"] not in self.yon.calisan)
+            k = self.yon.getir(s["id"])
+            self.assertIn(f"{becdir}/nginx-502-teshisi/SKILL.md", [x for x in k["mesajlar"] if x["rol"] == "kullanici"][-1]["metin"])
+            self.assertEqual([x for x in k["mesajlar"] if x.get("beceri")][0]["beceri"]["durum"], "kaydediliyor")
+            with self.assertRaises(sohbet.SohbetHatasi):                                 # ikinci kez yanıtlanmaz
+                self.yon.beceri_karar(s["id"], "nginx-502-teshisi", False)
+            (becdir / "nginx-502-teshisi").mkdir()                                       # zaten varsa yeniden önerilmez
+            self.yolla(s["id"], "beceri öner")
+            self.assertNotIn("beceri", [x for x in self.yon.getir(s["id"])["mesajlar"] if x["rol"] == "claude" and "Sorunu çözdüm" in x["metin"]][-1])
+            self.yon.ozellik = lambda ad: ad != "beceriler"                              # kapalı: kural da yok
+            self.yolla(s["id"], "selam")
+            self.assertNotIn("Öğrenen beceriler", (a := self.argler()[-1])[a.index("--append-system-prompt") + 1])
+        finally:
+            sohbet.BECERI_DIZINI = eski
+
+    def test_karsilastir(self):
+        with self.assertRaises(sohbet.SohbetHatasi):
+            self.yon.karsilastir("soru", "/tmp", ["opus", "opus"])
+        with self.assertRaises(sohbet.SohbetHatasi):
+            self.yon.karsilastir("", "/tmp", ["opus", "sonnet"])
+        r = self.yon.karsilastir("hangisi hızlı", "/tmp", ["opus", "sonnet"], "low")
+        self.assertEqual(len(r["sohbetler"]), 2)
+        for sid in r["sohbetler"]:
+            self.bekle(lambda: sid not in self.yon.calisan)
+        argler = self.argler()[-2:]
+        self.assertEqual(sorted(a[a.index("--model") + 1] for a in argler), ["opus", "sonnet"])
+        for a in argler:
+            self.assertIn("--disallowedTools=Edit,MultiEdit,Write,NotebookEdit", a)         # varsayılan: dosya düzenlemez
+            self.assertEqual(a[a.index("--effort") + 1], "low")
+        ozetler = [self.yon.ozet(self.yon.getir(sid)) for sid in r["sohbetler"]]
+        self.assertEqual({o["karsilastirma"] for o in ozetler}, {r["grup"]})
+        self.assertEqual([self.kullanici(sid) for sid in r["sohbetler"]], [["hangisi hızlı"]] * 2)
 
     def test_varsayilan_model(self):
         with tempfile.TemporaryDirectory() as d:

@@ -2,7 +2,7 @@
 """Screen penceresinde bir webkonsol sohbetinin konuşması: sohbet_screen.py <sohbetler dizini> <sohbet id>
 
 Aynı konuşmayı iki süreç birden sürdürürse Claude'un kaydı çatallanır. Bu yüzden konuşma <id>.kilit (flock) ile tek
-elde tutulur: web/Telegram'dan mesaj gelince sunucu buradaki Claude'u kapatıp kilidi alır; Enter ile güncel hâli
+elde tutulur: web'den mesaj gelince sunucu buradaki Claude'u kapatıp kilidi alır; Enter ile güncel hâli
 yeniden açılır. <id>.screen: bu pencerenin ve içindeki Claude'un kimliği (sunucu okur)."""
 import fcntl
 import json
@@ -65,7 +65,7 @@ def main() -> int:
                     yaz()
                     subprocess.run(["stty", "sane"], check=False)
                     print("\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?2004l\033[?25h", end="")
-                    not_metni = ("Konuşma sohbetten (web/Telegram) sürüyor." if kod in (143, 137, -15, -9) else "Claude kapandı.")
+                    not_metni = ("Konuşma sohbetten (web) sürüyor." if kod in (143, 137, -15, -9) else "Claude kapandı.")
             secim = sor(not_metni)
             if secim == "q":
                 return 0

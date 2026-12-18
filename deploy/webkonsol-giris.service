@@ -1,4 +1,4 @@
-# /etc/systemd/system/webkonsol-giris.service — kur.sh yazar
+# /etc/systemd/system/webkonsol-giris.service — kur.sh kaydeder
 [Unit]
 Description=Webkonsol giris ve aktarim (127.0.0.1:7682)
 After=network.target webkonsol-ttyd.service

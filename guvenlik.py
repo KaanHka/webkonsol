@@ -2,7 +2,7 @@
 
 - Şifre özeti: PBKDF2-HMAC-SHA256 (düz şifre hiçbir yerde durmaz).
 - Google Authenticator kodu: TOTP (RFC 6238, SHA1, 6 hane, 30 sn), aynı kod ikinci kez kabul edilmez.
-- Gerçek istemci IP'si: ön vekil (Caddy) yalnız 127.0.0.1'den bağlanır ve X-Real-IP'yi TCP eşinden yazar.
+- Gerçek istemci IP'si: ön vekil (Caddy) yalnız 127.0.0.1'den bağlanır ve X-Real-IP'yi TCP eşinden kaydeder.
   CF-Connecting-IP'ye yalnız istek bir Cloudflare adresinden geldiyse güvenilir.
 - Hatalı giriş kilidi: IP başına 3 hata → 1 gün engel, engeller.json'da kalıcı.
 - Oturumlar: çerezdeki belirtecin yalnız SHA-256 özeti saklanır (oturumlar.json).

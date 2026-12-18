@@ -8,9 +8,9 @@
 <title>Pano · Webkonsol</title>
 <style>__STIL__</style>
 <style>
-.pano-sayfa{padding:22px 24px 48px}
-.pano-ust{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.pano-ust h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em}
+.pano-sayfa{padding:40px 40px 72px}
+.pano-ust{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.pano-ust h1{font-size:25px;margin:0;font-weight:650;letter-spacing:-.02em}
 .pano-ust .bosluk{flex:1}
 .sekmeler{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--cizgi);margin-bottom:14px;scrollbar-width:none}
 .sekmeler::-webkit-scrollbar{display:none}
@@ -20,15 +20,19 @@
 .hesap-sec a[aria-current]{color:var(--yazi);border-color:var(--yazi)}
 .sekme{background:none;border:0;padding:8px 12px;color:var(--soluk);cursor:pointer;border-bottom:2px solid transparent;
   margin-bottom:-1px;white-space:nowrap}
+.sekme{display:inline-flex;align-items:center;flex:none}
+.sekme .proje-im{margin-right:7px}
+.proje-ad{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.kart .proje-im{width:17px;height:17px;border-radius:5px;font-size:9px}
 .sekme:hover{color:var(--yazi)}
 .sekme.secili{color:var(--yazi);border-bottom-color:var(--yazi)}
 .sekme .s{color:var(--ince);margin-left:6px;font-variant-numeric:tabular-nums}
 .sekme.karar-sekmesi .s{color:var(--hata)}
-.suzgec{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
-.suzgec .alan{height:32px;width:auto;font-size:13px}
+.suzgec{display:flex;gap:10px;align-items:center;margin-bottom:26px;flex-wrap:wrap}
+.suzgec .alan{height:38px;width:auto;font-size:13px}
 .suzgec input.alan{width:280px}
-.gorunum{display:inline-flex;border:1px solid var(--cizgi2);border-radius:7px;overflow:hidden;margin-left:auto}
-.gorunum button{background:none;border:0;padding:0 12px;height:30px;color:var(--soluk);cursor:pointer}
+.gorunum{display:inline-flex;border:1px solid var(--cizgi2);border-radius:9px;overflow:hidden;margin-left:auto}
+.gorunum button{background:none;border:0;padding:0 14px;height:36px;color:var(--soluk);cursor:pointer}
 .gorunum button.secili{background:var(--yuzey2);color:var(--yazi)}
 .dugme.kucuk{height:32px;padding:0 14px;margin:0;font-size:13px}
 .dugme.ikincil{background:transparent;color:var(--yazi);border:1px solid var(--cizgi2)}
@@ -36,25 +40,26 @@
 .dugme.onay,.secenek.onay{border-color:var(--hata);color:var(--hata);background:transparent}
 .dugme:disabled{opacity:.5;cursor:default}
 
-.sutunlar{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;align-items:start;overflow-x:auto}
+.sutunlar{display:grid;grid-template-columns:repeat(6,minmax(160px,1fr));gap:14px;align-items:start;overflow-x:auto}
 .sutunlar.tek{grid-template-columns:minmax(260px,620px)}
-.sutun-baslik{display:flex;align-items:center;gap:8px;padding:0 4px 10px;font-size:13px;font-weight:600}
+.sutun-baslik{display:flex;align-items:center;gap:8px;padding:0 4px 12px;white-space:nowrap;font-size:13px;font-weight:600}
 .sutun-baslik .s{color:var(--ince);font-weight:400;font-variant-numeric:tabular-nums}
-.isaret{width:8px;height:8px;border-radius:2px;background:var(--ince);flex:none}
+.isaret{width:8px;height:8px;border-radius:50%;background:var(--ince);flex:none}
 [data-durum=karar] .isaret{background:var(--hata)}
 [data-durum=yapiliyor] .isaret{background:#d4a72c}
-[data-durum=sirada] .isaret{background:var(--odak)}
+[data-durum=sirada] .isaret{background:var(--mavi)}
 [data-durum=test] .isaret{background:#2fb5a8}
 [data-durum=beklemede] .isaret{background:#8b929c}
 [data-durum=bitti] .isaret{background:var(--iyi)}
-.sutun-govde{display:flex;flex-direction:column;gap:8px;min-height:64px;padding:2px;border-radius:10px;transition:background .12s}
+.sutun-govde{display:flex;flex-direction:column;gap:10px;min-height:64px;padding:2px;border-radius:10px;transition:background .12s}
 .sutun-govde.uzerinde{background:var(--yuzey);outline:1px dashed var(--cizgi2)}
-.kart{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:8px;padding:10px 12px;cursor:pointer}
-.kart:hover{border-color:var(--cizgi2)}
+.kart{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:12px;padding:14px 14px 13px;cursor:pointer;transition:border-color .12s,background .12s}
+.kart:hover{border-color:var(--cizgi2);background:var(--yuzey2)}
+[data-durum=bitti] .kart .b{color:var(--soluk);font-weight:400}
 .kart.secili{border-color:var(--odak)}
 .kart.surukleniyor{opacity:.45}
 .kart .b{font-weight:500;line-height:1.4;display:block;word-break:break-word}
-.kart .m{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12px;color:var(--soluk);align-items:center}
+.kart .m{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:10px;font-size:12px;color:var(--soluk);align-items:center}
 .no{color:var(--ince);font-variant-numeric:tabular-nums}
 .onc{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .onc::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ince)}
@@ -67,34 +72,40 @@
 
 table.pano-tablo{width:100%;border-collapse:collapse}
 .pano-tablo th{text-align:left;font-weight:500;font-size:12px;color:var(--ince);padding:0 10px 8px;border-bottom:1px solid var(--cizgi);white-space:nowrap}
-.pano-tablo td{padding:10px;border-bottom:1px solid var(--cizgi);vertical-align:top}
+.pano-tablo td{padding:14px 10px;border-bottom:1px solid var(--cizgi);vertical-align:top}
 .pano-tablo tbody tr{cursor:pointer}
 .pano-tablo tbody tr:hover td{background:var(--yuzey)}
 .pano-tablo .ince-not{margin-top:2px}
 .pano-tablo .zaman{white-space:nowrap}
 
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(540px,100%);background:var(--bg);border-left:1px solid var(--cizgi);
-  box-shadow:-16px 0 40px rgba(0,0,0,.28);z-index:20;display:flex;flex-direction:column;transform:translateX(100%);
+  box-shadow:var(--golge);z-index:50;display:flex;flex-direction:column;transform:translateX(100%);
   visibility:hidden;transition:transform .16s ease,visibility 0s linear .16s}
 .panel.acik{transform:none;visibility:visible;transition:transform .16s ease}
-.panel-ust{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--cizgi);
+.panel-ust{height:60px;flex:none;display:flex;align-items:center;gap:10px;padding:0 28px;border-bottom:1px solid var(--cizgi);
   color:var(--soluk);font-size:13px}
 .panel-ust .bosluk{flex:1}
 .kirli{color:#d4a72c;font-size:12px}
-.panel-govde{overflow-y:auto;padding:20px 20px 48px;flex:1}
-.panel h2{font-size:18px;line-height:1.35;margin:0 0 14px;font-weight:600;letter-spacing:-.01em;word-break:break-word}
+.panel-govde{overflow-y:auto;padding:26px 28px 56px;flex:1}
+.panel h2{font-size:21px;line-height:1.35;margin:0 0 20px;font-weight:650;letter-spacing:-.01em;word-break:break-word}
 .ozellikler{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center;font-size:13px;margin:0 0 6px}
 .ozellikler dt{color:var(--soluk)}
 .ozellikler dd{margin:0;min-width:0}
-.ozellikler select.alan{height:30px;font-size:13px;width:auto}
+.ozellikler select.alan{height:34px;font-size:13px;width:auto}
 .ozellikler a.mono{border-bottom:1px solid var(--cizgi2)}
-.bolum{margin:20px 0 0}
-.bolum h3{font-size:12px;font-weight:600;color:var(--soluk);margin:0 0 6px}
+.bolum{margin:28px 0 0}
+.bolum h3{font-size:12.5px;font-weight:550;color:var(--soluk);margin:0 0 8px}
 .bolum>p{margin:0;white-space:pre-wrap;word-break:break-word;line-height:1.55}
 .bolum.teknik>p{font-size:12.5px;color:var(--soluk)}
-.verilen-karar{border-left:2px solid var(--iyi);padding-left:10px}
-.karar-kutu{border:1px solid var(--cizgi2);border-radius:9px;padding:14px;background:var(--yuzey)}
+.verilen-karar{font-weight:550}
+.karar-kutu{border:1px solid var(--cizgi2);border-radius:14px;padding:18px;background:var(--yuzey)}
 .karar-kutu h3{margin-bottom:10px}
+.deneme ol{margin:0 0 14px;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+.deneme .ince-not{margin-bottom:14px}
+.deneme-dugme{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.deneme-dugme .bosluk{flex:1}
+.deneme-dugme a.dugme{display:inline-flex;align-items:center}
+.deneme textarea{margin-top:12px}
 .secenekler{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .secenek{text-align:left;background:var(--bg);border:1px solid var(--cizgi2);border-radius:7px;padding:8px 11px;cursor:pointer;color:var(--yazi);line-height:1.4}
 .secenek:hover{border-color:var(--odak)}
@@ -127,7 +138,7 @@ details.duzenle[open] summary{color:var(--yazi)}
 @keyframes tasindi{from{border-color:var(--odak);background:color-mix(in srgb,var(--odak) 14%,var(--yuzey))}}
 @media (prefers-reduced-motion:reduce){.kart.tasindi{animation:none;border-color:var(--odak)}}
 .calisan{color:#d4a72c;font-variant-numeric:tabular-nums}
-.claude-kutu{border:1px solid var(--cizgi2);border-radius:9px;background:var(--yuzey);padding:12px 14px}
+.claude-kutu{border:1px solid var(--cizgi);border-radius:14px;background:var(--yuzey);padding:16px 18px}
 .claude-ust{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--soluk);min-height:20px}
 .claude-ust h3{margin:0;color:var(--yazi);font-size:13px}
 .claude-ust .bosluk{flex:1}
@@ -145,7 +156,7 @@ details.duzenle[open] summary{color:var(--yazi)}
 .claude-alt .ince-not{margin:0;flex:1}
 .ilet{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--soluk);margin:0 0 10px}
 .bildirim{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);background:var(--yazi);color:var(--bg);
-  padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:40;max-width:min(560px,90vw)}
+  padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:60;max-width:min(560px,90vw)}
 .bildirim.gorunur{opacity:1;transform:translate(-50%,0)}
 .bildirim.hatali{background:var(--hata);color:#fff}
 @media (max-width:900px){
@@ -236,6 +247,8 @@ __NOTLAR__
     bas ? el('span', {'data-bas': String(bas), text: gecen(bas)}) : null);
   setInterval(() => { for (const e of document.querySelectorAll('[data-bas]')) e.textContent = gecen(+e.dataset.bas); }, 1000);
   const projeAdi = id => ((veri.projeler.find(p => p.id === id)) || {ad: id}).ad;
+  const projeIm = id => { const p = veri.projeler.find(x => x.id === id) || {}; return el('span', {class: 'proje-im', 'aria-hidden': 'true', dataset: {renk: p.renk || 'gri'}, text: p.simge || '?'}); };
+  const projeEl = id => el('span', {class: 'proje-ad'}, projeIm(id), projeAdi(id));
   const ozelSekme = () => sekme === 'tumu' || sekme === 'karar';
 
   let bildirimZaman = null;
@@ -303,11 +316,11 @@ __NOTLAR__
     const nav = $('#sekmeler');
     nav.replaceChildren();
     const acik = veri.kartlar.filter(k => k.durum !== 'bitti');
-    const ekle = (id, ad, sayi, sinif) => nav.append(el('button', {type: 'button', 'aria-pressed': String(sekme === id),
+    const ekle = (id, ad, sayi, sinif, im) => nav.append(el('button', {type: 'button', 'aria-pressed': String(sekme === id),
       class: 'sekme' + (sekme === id ? ' secili' : '') + (sinif ? ' ' + sinif : ''),
-      onclick: () => { sekme = id; localStorage.setItem('pano.sekme', id); ciz(); }}, ad, el('span', {class: 's', text: String(sayi)})));
+      onclick: () => { sekme = id; localStorage.setItem('pano.sekme', id); ciz(); }}, im, ad, el('span', {class: 's', text: String(sayi)})));
     ekle('tumu', 'Tümü', acik.length);
-    for (const p of veri.projeler) ekle(p.id, p.ad, acik.filter(k => k.proje === p.id).length);
+    for (const p of veri.projeler) ekle(p.id, p.ad, acik.filter(k => k.proje === p.id).length, '', projeIm(p.id));
     ekle('karar', 'Karar bekleyenler', veri.kartlar.filter(k => k.durum === 'karar').length, 'karar-sekmesi');
   }
 
@@ -320,7 +333,7 @@ __NOTLAR__
 
   function kartEl(k) {
     const meta = el('div', {class: 'm'}, el('span', {class: 'no', text: '#' + k.id}),
-      ozelSekme() ? el('span', {text: projeAdi(k.proje)}) : null,
+      ozelSekme() ? projeEl(k.proje) : null,
       el('span', {class: 'onc ' + k.oncelik, text: ONCELIK[k.oncelik] || k.oncelik}),
       k.oturum ? el('span', {class: 'mono', text: k.oturum}) : null,
       (k.notlar || []).length ? el('span', {text: k.notlar.length + ' not'}) : null,
@@ -378,7 +391,7 @@ __NOTLAR__
       el('td', {class: 'no', text: '#' + k.id}),
       el('td', null, el('div', {text: k.baslik}), k.ozet ? el('div', {class: 'ince-not',
         text: k.ozet.length > 150 ? k.ozet.slice(0, 149) + '…' : k.ozet}) : null),
-      el('td', {text: projeAdi(k.proje)}),
+      el('td', null, projeEl(k.proje)),
       el('td', {dataset: {durum: k.durum}}, el('span', {class: 'durum'}, el('span', {class: 'isaret'}), DURUM_ADI[k.durum])),
       el('td', null, el('span', {class: 'onc ' + k.oncelik, text: ONCELIK[k.oncelik]})),
       el('td', {class: 'mono', text: k.oturum || ''}),
@@ -452,7 +465,7 @@ __NOTLAR__
 
   // Karttan sohbet: son mesajlar, yazma, durdurma. Kutu panelle kurulur, içi claudeYenile ile tazelenir.
   function claudeBolumu(k) {
-    const alan = el('textarea', {class: 'alan', id: 'claude-metin', rows: '2', maxlength: '18000', 'aria-label': "Ajana yaz",
+    const alan = el('textarea', {class: 'alan', id: 'claude-metin', rows: '2', maxlength: '18000', 'aria-label': 'Ajana yaz',
       value: taslak.get(k.id) || '', oninput: () => taslak.set(k.id, alan.value)});
     const yolla = el('button', {type: 'button', class: 'dugme kucuk', id: 'claude-yolla'});
     const gonder = async hemen => {
@@ -513,8 +526,40 @@ __NOTLAR__
     $('#claude-arac').textContent = a && calisiyor ? a.arac : '';
     $('#claude-sira').textContent = a && a.sira.length ? 'Sırada: ' + a.sira.join(' · ') : '';
     $('#claude-metin').placeholder = s ? 'Bu görev için yaz' : 'İstersen ek bir şey yaz, boşsa kart olduğu gibi gider';
-    $('#claude-yolla').textContent = s ? 'Gönder' : "Ajana gönder";
+    $('#claude-yolla').textContent = s ? 'Gönder' : 'Ajana gönder';
     $('#claude-ipucu').textContent = dar.matches ? '' : !s ? '' : calisiyor ? 'Enter sıraya koyar, Shift+Enter beklemeden gönderir' : 'Enter gönderir';
+  }
+
+  // Test kartı: ajanın yazdığı adımlar, denenecek sayfa ve sonuç. "Çalışıyor" ajanı çalıştırmaz.
+  function denemeBolumu(k) {
+    if (k.durum !== 'test') return null;
+    const adimlar = (k.deneme || '').split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '').trim()).filter(Boolean);
+    const yolla = async (calisiyor, metin) => {
+      await islem('/pano/deneme', {id: k.id, calisiyor, metin});
+      bildir(calisiyor ? 'Kart bitti' : 'Notun ajana iletildi', true); tazele();
+    };
+    const tamam = el('button', {type: 'button', class: 'dugme kucuk', id: 'deneme-tamam', text: 'Çalışıyor'});
+    tamam.addEventListener('click', async () => {
+      tamam.disabled = true;
+      try { await yolla(true, ''); } catch (err) { tamam.disabled = false; bildir(err.message); }
+    });
+    const alan = el('textarea', {class: 'alan', id: 'deneme-metin', rows: '3', maxlength: '4000', 'aria-label': 'Sorunu yaz',
+      placeholder: 'Ne yaptın, ne oldu?', oninput: kirliYap});
+    const ilet = el('button', {type: 'button', class: 'dugme kucuk', id: 'deneme-ilet', text: 'Ajana ilet'});
+    ilet.addEventListener('click', async () => {
+      const v = alan.value.trim(); if (!v) { alan.focus(); return; }
+      ilet.disabled = true;
+      try { await yolla(false, v); } catch (err) { ilet.disabled = false; bildir(err.message); }
+    });
+    const form = el('div', {hidden: true}, alan, el('div', {class: 'satir-sag'}, ilet));
+    const sorun = el('button', {type: 'button', class: 'dugme kucuk ikincil', id: 'deneme-sorun', text: 'Sorun var', 'aria-expanded': 'false',
+      onclick: () => { form.hidden = !form.hidden; sorun.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) alan.focus(); }});
+    const adres = k.adres ? (k.adres.startsWith('/') ? KOK + k.adres : k.adres) : '';
+    return el('div', {class: 'bolum'}, el('div', {class: 'karar-kutu deneme'}, el('h3', {text: 'Nasıl denerim'}),
+      adimlar.length ? el('ol', null, adimlar.map(a => el('li', {text: a})))
+        : el('p', {class: 'ince-not', text: 'Bu karta deneme adımı yazılmamış. Özetteki değişikliği kontrol edip sonucu işaretle.'}),
+      el('div', {class: 'deneme-dugme'}, adres ? el('a', {class: 'dugme kucuk ikincil', href: adres, target: '_blank', rel: 'noopener noreferrer', text: 'Sayfayı aç'}) : null,
+        el('span', {class: 'bosluk'}), sorun, tamam), form));
   }
 
   function kararBolumu(k) {
@@ -625,6 +670,8 @@ __NOTLAR__
       oturumListesi,
       etiket('Açıklama', metinAlani('aciklama', k.aciklama, 7, 12000,
         'Ne: …\nNeden önemli: …\nŞu anki durum: …\nSenden beklenen: …\nTeknik not: …')),
+      etiket('Nasıl denenir (her satıra bir adım)', metinAlani('deneme', k.deneme, 3, 1500)),
+      etiket('Denenecek sayfa', el('input', {class: 'alan', name: 'adres', maxlength: '500', value: k.adres || '', placeholder: 'https://… ya da /pano', spellcheck: 'false'})),
       etiket('Karar seçenekleri (her satıra bir)', metinAlani('secenekler', (k.secenekler || []).join('\n'), 3, 2400)),
       hata,
       el('div', {class: 'satir-sag'},
@@ -636,7 +683,7 @@ __NOTLAR__
       e.preventDefault();
       const f = new FormData(form);
       const govde = {baslik: f.get('baslik'), ozet: f.get('ozet'), aciklama: f.get('aciklama'), proje: f.get('proje'),
-        durum: f.get('durum'), oncelik: f.get('oncelik'), oturum: f.get('oturum'),
+        durum: f.get('durum'), oncelik: f.get('oncelik'), oturum: f.get('oturum'), deneme: f.get('deneme'), adres: f.get('adres'),
         secenekler: String(f.get('secenekler') || '').split('\n').map(s => s.trim()).filter(Boolean)};
       if (!yeni) govde.id = k.id;
       try {
@@ -664,9 +711,9 @@ __NOTLAR__
       kapat.textContent = 'Değişiklikler silinsin mi? Tekrar tıkla'; kapat.classList.add('uyari');
       kapatOnay = setTimeout(() => { kapatOnay = null; kapat.textContent = 'Kapat'; kapat.classList.remove('uyari'); }, 3000);
     }});
-    // DOM append() null'ı "null" yazar, diziyi açmaz: parçalar düzleştirilip boşlar ayıklanır
+    // DOM append() null'ı "null" kaydeder, diziyi açmaz: parçalar düzleştirilip boşlar ayıklanır
     $('#panel-ust').replaceChildren(...[el('span', {class: 'no', text: yeni ? 'Yeni kart' : '#' + k.id}),
-      yeni ? null : el('span', {text: projeAdi(k.proje)}), el('span', {class: 'bosluk'}),
+      yeni ? null : projeEl(k.proje), el('span', {class: 'bosluk'}),
       el('span', {class: 'kirli', id: 'kirli-isaret', hidden: true, text: 'Kaydedilmedi'}), kapat].filter(Boolean));
     const govde = $('#panel-govde');
     const kaydirma = govde.scrollTop, duzenleAcik = !!govde.querySelector('details.duzenle[open]');
@@ -695,7 +742,7 @@ __NOTLAR__
         el('dt', {text: 'Oturum'}), el('dd', null, oturum),
         el('dt', {text: 'Güncelleme'}), el('dd', {class: 'zaman', text: tarih(k.guncelleme) + (k.yazan ? ' · ilk yazan ' + k.yazan : '')}),
         ),
-      k.durum === 'karar' ? kararBolumu(k) : null,
+      k.durum === 'karar' ? kararBolumu(k) : denemeBolumu(k),
       claudeBolumu(k),
       yorumBolumu(k),
       k.ozet ? el('div', {class: 'bolum'}, el('h3', {text: 'Özet'}), el('p', {text: k.ozet})) : null,
@@ -762,8 +809,13 @@ __NOTLAR__
     try { const j = await canli(); veri = j.veri; }
     catch (err) { $('#icerik').replaceChildren(el('p', {class: 'bos', text: 'Pano yüklenemedi: ' + err.message})); return; }
     ciz();
-    const m = location.hash.match(/^#(\d+)$/);
-    if (m && veri.kartlar.some(k => k.id === Number(m[1]))) panelAc(Number(m[1]));
+    const hashAc = () => {                               // #12 → kart, #yeni → yeni kart (Ctrl+K)
+      const m = location.hash.match(/^#(\d+)$/);
+      if (m && veri.kartlar.some(k => k.id === Number(m[1]))) { if (acikKart !== Number(m[1])) panelAc(Number(m[1])); }
+      else if (location.hash === '#yeni') { history.replaceState(null, '', location.pathname); panelAc('yeni'); }
+    };
+    hashAc();
+    window.addEventListener('hashchange', hashAc);
     setInterval(() => { if (document.visibilityState === 'visible') tazele(); }, 3000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tazele(); });
   })();

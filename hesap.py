@@ -62,7 +62,7 @@ def sahiplen(yol: Path, linux: str) -> None:
 
 
 def yollar(linux: str) -> pano.Yollar:
-    """Üyenin pano yolları. Dizinler gerçek dizin olmalı (bağ değil) — root bu dosyalara yazar."""
+    """Üyenin pano yolları. Dizinler gerçek dizin olmalı (bağ değil) — root bu dosyalara kaydeder."""
     e = ev(linux)
     for ad in (".webkonsol", "hafiza"):
         try:
@@ -264,7 +264,7 @@ def _uyeye_yaz(linux: str, dizin: str, ad: str, icerik: str, yalniz_yoksa: bool 
 
 
 def anahtari_dagit(linux: str) -> bool:
-    """Makinedeki Claude oturumunun o anki erişim anahtarını üyenin ~/.claude/.credentials.json'una yazar.
+    """Makinedeki Claude oturumunun o anki erişim anahtarını üyenin ~/.claude/.credentials.json'una kaydeder.
     Yenileme anahtarı verilmez (kopyalanırsa iki taraf birbirini düşürür). Çalışan Claude dosya değişince
     yeni anahtarı kendisi okur: uzun açık screen/sohbet yeniden açılmadan sürer."""
     o = _kok_oturumu()

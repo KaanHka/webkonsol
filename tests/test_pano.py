@@ -81,6 +81,41 @@ class PanoTest(PanoOrtami):
         _, k = pano.not_sil(k["id"], 0, k["notlar"][0]["zaman"], "test")
         self.assertEqual([n["metin"] for n in k["notlar"]], ["ikinci"])
 
+    def test_deneme_alani_ve_sonucu(self):
+        _, k = pano.kart_ekle({"proje": "web", "baslik": "Denenecek", "durum": "test", "deneme": "1. Aç\n2. Bas", "adres": "/pano"}, "Claude")
+        self.assertEqual((k["deneme"], k["adres"]), ("1. Aç\n2. Bas", "/pano"))
+        for adres in ("javascript:alert(1)", "//kotu.example", "ftp://x", "https://a b"):
+            with self.assertRaises(pano.PanoHatasi):
+                pano.kart_guncelle(k["id"], {"adres": adres}, "t")
+        with self.assertRaises(pano.PanoHatasi):                                          # sorun varsa ne olduğu yazılmalı
+            pano.deneme_sonucu(k["id"], False, " ", "yonetici")
+        _, k2 = pano.deneme_sonucu(k["id"], False, "Düğme yok", "yonetici")
+        self.assertEqual((k2["durum"], k2["notlar"][-1]["metin"]), ("sirada", "Denendi, sorun var: Düğme yok"))
+        with self.assertRaises(pano.PanoHatasi):
+            pano.deneme_sonucu(k["id"], True, "", "yonetici")                             # artık Test'te değil
+        pano.kart_guncelle(k["id"], {"durum": "test"}, "Claude")
+        self.assertEqual(pano.deneme_sonucu(k["id"], True, "", "yonetici")[1]["durum"], "bitti")
+
+    def test_proje_rengi_ve_simgesi(self):
+        ilk = {p["id"]: (p["renk"], p["simge"]) for p in pano.oku()["projeler"]}
+        self.assertEqual(len({r for r, _ in ilk.values()}), len(ilk))                    # hepsi farklı renk
+        _, p = pano.proje_ekle("İnce işler", "test")
+        self.assertNotIn(p["renk"], {r for r, _ in ilk.values()})
+        self.assertEqual(p["simge"], "İİ")
+        _, p2 = pano.proje_ekle("Kaba işler", "test", kimlik=p["id"])                    # ad değişir, renk kalır
+        self.assertEqual((p2["renk"], p2["simge"]), (p["renk"], "Kİ"))
+        _, p3 = pano.proje_ekle("Kaba işler", "test", kimlik=p["id"], renk="gri", simge="★")
+        self.assertEqual((p3["renk"], p3["simge"]), ("gri", "★"))
+        _, p4 = pano.proje_ekle("Başka", "test", kimlik=p["id"])                         # elle verilen simge kalır
+        self.assertEqual((p4["renk"], p4["simge"]), ("gri", "★"))
+        self.assertEqual(pano.proje_ekle("Başka", "test", kimlik=p["id"], simge="")[1]["simge"], "Ba")
+        self.assertEqual({p["id"]: (p["renk"], p["simge"]) for p in pano.oku()["projeler"] if p["id"] in ilk}, ilk)
+        for hatali in ({"renk": "pembe"}, {"simge": "ABC"}):
+            with self.assertRaises(pano.PanoHatasi):
+                pano.proje_ekle("Başka", "test", kimlik=p["id"], **hatali)
+        for i in range(12):                                                              # paletten çok proje de olur
+            self.assertIn(pano.proje_ekle(f"Proje {i}", "test")[1]["renk"], pano.RENKLER)
+
     def test_sil_ve_projeler(self):
         _, k = pano.kart_ekle({"proje": "web", "baslik": "Silinecek"}, "test")
         pano.kart_sil(k["id"], "test")

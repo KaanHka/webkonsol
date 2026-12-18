@@ -18,7 +18,7 @@ GECICI = Path(tempfile.mkdtemp(prefix="wk-test-"))
 os.environ.update({"WEBKONSOL_AYAR": str(GECICI / "ayar.json"), "WEBKONSOL_VERI": str(GECICI / "veri"),
                    "WEBKONSOL_TTYD": str(GECICI / "ttyd.sock"), "PANO_DOSYA": str(GECICI / "veri" / "pano.json"),
                    "PANO_OLAY_DOSYA": str(GECICI / "veri" / "pano-olaylar.jsonl"),
-                   "PANO_HAFIZA_DOSYA": str(GECICI / "hafiza.md")})     # gerçek /root/memory'ye yazılmasın
+                   "PANO_HAFIZA_DOSYA": str(GECICI / "hafiza.md"), "WEBKONSOL_HAFIZA": str(GECICI / "hafiza")})     # gerçek hafıza dizinine yazılmasın
 os.environ.pop("WEBKONSOL_SOHBET", None)
 os.environ["PANO_PROJELER"] = "genel:Genel,web:Web,api:API,analiz:Analiz,altyapi:Altyapı"   # örnek projeler
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -147,12 +147,12 @@ class GirisTest(unittest.TestCase):
 
     def test_giris_cerez_ve_cikis(self):
         cerez = self.oturum_cerezi()
-        y, veri = self.istek("GET", KOK + "/", basliklar={"Cookie": cerez})
+        y, veri = self.istek("GET", KOK + "/oturumlar", basliklar={"Cookie": cerez})
         self.assertEqual(y.status, 200)
         self.assertIn("Oturumlar", veri.decode())
         y, _ = self.istek("GET", KOK + "/cikis", basliklar={"Cookie": cerez})
         self.assertIn("Max-Age=0", y.getheader("Set-Cookie"))
-        y, _ = self.istek("GET", KOK + "/", basliklar={"Cookie": cerez})
+        y, _ = self.istek("GET", KOK + "/oturumlar", basliklar={"Cookie": cerez})
         self.assertEqual(y.status, 303)
 
     def test_cerez_ozellikleri(self):
@@ -308,6 +308,32 @@ class GirisTest(unittest.TestCase):
         self.assertEqual(json.loads(veri)["veri"]["kartlar"], [])
         self.assertTrue((GECICI / "hafiza.md").exists())
 
+    def test_karar_sayfasi_ve_giris_sonrasi_donus(self):
+        y, _ = self.istek("GET", KOK + "/karar?k=7")                       # bildirimden girişsiz gelindi
+        self.assertEqual((y.status, y.getheader("Location")), (303, KOK + "/giris"))
+        self.assertIn("wk_donus=7;", y.getheader("Set-Cookie"))
+        self.assertIsNone(self.istek("GET", KOK + "/karar?k=7%0d%0aX:1")[0].getheader("Set-Cookie"))
+        b = {"Cookie": self.oturum_cerezi()}
+        jb = {**b, "Content-Type": "application/json", "Origin": "https://webkonsol.test"}
+        y, _ = self.istek("GET", KOK + "/sohbet", basliklar={"Cookie": b["Cookie"] + "; wk_donus=7"})
+        self.assertEqual((y.status, y.getheader("Location")), (303, KOK + "/karar?k=7"))
+        self.assertIn("Max-Age=0", y.getheader("Set-Cookie"))
+        self.assertEqual(self.istek("GET", KOK + "/sohbet", basliklar={"Cookie": b["Cookie"] + "; wk_donus=//x.y"})[0].status, 200)
+        kart = {"proje": "web", "baslik": "<b>Hangisi?</b>", "durum": "karar", "secenekler": ["A & B", "C"]}
+        k = json.loads(self.istek("POST", KOK + "/pano/kart", json.dumps(kart), jb)[1])["kart"]["id"]
+        self.addCleanup(lambda: self.istek("POST", KOK + "/pano/kart/sil", json.dumps({"id": k}), jb))
+        y, veri = self.istek("GET", KOK + f"/karar?k={k}", basliklar=b)
+        sayfa = veri.decode()
+        self.assertEqual(y.status, 200)
+        self.assertIn('data-karar="A &amp; B"', sayfa)
+        self.assertNotIn("<b>Hangisi", sayfa)
+        self.assertIsNone(re.search(r"__[A-Z_]{3,}__", sayfa))
+        self.istek("POST", KOK + "/pano/karar", json.dumps({"id": k, "karar": "C"}), jb)
+        sayfa = self.istek("GET", KOK + f"/karar?k={k}", basliklar=b)[1].decode()
+        self.assertIn("“C”", sayfa)
+        self.assertNotIn('id="kr-sec"', sayfa)
+        self.assertEqual(self.istek("GET", KOK + "/karar?k=999999", basliklar=b)[0].status, 404)
+
     def test_oturum_ac_kapat(self):
         cerez = self.oturum_cerezi()
         jb = {"Cookie": cerez, "Origin": "https://webkonsol.test", "Content-Type": "application/json"}
@@ -423,9 +449,9 @@ class GirisTest(unittest.TestCase):
             sayfa = veri.decode()
             self.assertNotIn(f'href="{KOK}/pano"', sayfa)
             self.assertNotIn('id="notlar-ac"', sayfa)
-            self.assertNotIn(f'<a href="{KOK}/">Oturumlar', sayfa)
+            self.assertNotIn(f'<a href="{KOK}/oturumlar"', sayfa)
             self.assertIn('"pano": false', sayfa)
-            y, _ = self.istek("GET", KOK + "/", basliklar=b)
+            y, _ = self.istek("GET", KOK + "/oturumlar", basliklar=b)
             self.assertEqual((y.status, y.getheader("Location")), (303, KOK + "/sohbet"))
             for yol in ("/pano/veri", "/notlar", "/oturumlar.json", "/k?ad=x", "/t/"):
                 y, _ = self.istek("GET", KOK + yol, basliklar=b)
@@ -464,6 +490,120 @@ class GirisTest(unittest.TestCase):
         iz.ornekle(); time.sleep(0.3); iz.ornekle()
         self.assertIsNotNone(iz.cpu)
 
+    def test_ajan_profilleri(self):
+        cerez = self.oturum_cerezi()
+        b = {"Cookie": cerez, "Origin": "https://webkonsol.test"}
+        jb = {**b, "Content-Type": "application/json"}
+        y, veri = self.istek("POST", KOK + "/ayarlar/profiller", json.dumps({"profiller": [{"ad": "x", "izin": "root"}]}), jb)
+        self.assertEqual(y.status, 400)
+        y, veri = self.istek("POST", KOK + "/ayarlar/profiller", json.dumps({"profiller": [
+            {"ad": "Bekçi", "aciklama": "loglara bakar", "istem": "Yalnız oku.", "model": "haiku", "efor": "", "izin": "salt_okunur"}]}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.assertIn("profil-veri", self.istek("GET", KOK + "/ayarlar", basliklar=b)[1].decode())
+        sayfa = self.istek("GET", KOK + "/sohbet", basliklar=b)[1].decode()
+        self.assertIn('"ad": "Bekçi"', sayfa); self.assertNotIn("Yalnız oku.", sayfa)        # talimat sayfaya gömülmez
+        y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "", "dizin": "/tmp", "profil": "Yok"}), jb)
+        self.assertEqual(y.status, 400)
+        y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "", "dizin": "/tmp", "profil": "Bekçi"}), jb)
+        s = json.loads(veri)["sohbet"]
+        self.assertEqual((s["ad"], s["profil"]), ("Bekçi", "Bekçi"))
+        self.istek("POST", KOK + "/sohbet/s/" + s["id"] + "/sil", "{}", jb)
+        self.istek("POST", KOK + "/ayarlar/profiller", json.dumps({"profiller": []}), jb)
+
+    def test_uygulama_ve_bildirim_uclari(self):
+        y, veri = self.istek("GET", KOK + "/uygulama.webmanifest")                  # telefon çerezsiz ister
+        self.assertEqual((y.status, json.loads(veri)["scope"]), (200, KOK + "/"))
+        y, veri = self.istek("GET", KOK + "/simge-180.png")
+        self.assertEqual((y.status, veri[:4]), (200, b"\x89PNG"))
+        self.assertEqual(self.istek("GET", KOK + "/sw.js")[0].getheader("Content-Type"), "text/javascript; charset=utf-8")
+        self.assertIn(b'rel="apple-touch-icon"', self.istek("GET", KOK + "/giris")[1])
+        self.assertEqual(self.istek("GET", KOK + "/bildirim/durum")[0].status, 401)
+        jb = {"Cookie": self.oturum_cerezi(), "Origin": "https://webkonsol.test", "Content-Type": "application/json"}
+        y, veri = self.istek("GET", KOK + "/bildirim/durum", basliklar=jb)
+        self.assertEqual((y.status, json.loads(veri)["cihazlar"]), (200, []))
+        y, _ = self.istek("POST", KOK + "/bildirim/abone", json.dumps({"abonelik": {"endpoint": "https://127.0.0.1/"}}), jb)
+        self.assertEqual(y.status, 400)
+        self.assertEqual(self.istek("POST", KOK + "/bildirim/dene", json.dumps({"id": "yok"}), jb)[0].status, 400)
+        self.assertEqual(self.istek("POST", KOK + "/bildirim/bakis", json.dumps({"sohbet": "aabbccdd", "sekme": "x", "gorunur": True}), jb)[0].status, 200)
+        self.assertTrue(self.sunucu.bildirim.bakiliyor("aabbccdd"))
+        try:
+            self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"bildirim": False}}), jb)
+            self.assertEqual(self.istek("GET", KOK + "/bildirim/durum", basliklar=jb)[0].status, 404)
+        finally:
+            self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"bildirim": True}}), jb)
+
+    def test_vendor_dosyalari(self):
+        b = {"Cookie": self.oturum_cerezi()}
+        y, veri = self.istek("GET", KOK + "/vendor/katex/katex.min.css", basliklar=b)
+        self.assertEqual((y.status, y.getheader("Content-Type")), (200, "text/css; charset=utf-8"))
+        self.assertIn("max-age", y.getheader("Cache-Control"))
+        for yol in ("/vendor/../giris.py", "/vendor/README.md", "/vendor/katex/LICENSE", "/vendor/%2e%2e/giris.py"):
+            self.assertEqual(self.istek("GET", KOK + yol, basliklar=b)[0].status, 404, yol)
+        self.assertEqual(self.istek("GET", KOK + "/vendor/mermaid.min.js")[0].status, 401)      # girişsiz yok
+
+    def test_hafiza_paneli(self):
+        import hafiza
+        d = GECICI / "hafiza"; d.mkdir(exist_ok=True)
+        (d / "kurallar.md").write_text("# Kurallar\n\nbir\n", "utf-8")
+        (d / "proje-sirli.md").write_text("# Sırlı\npassword = Abcdef123456\nsonra\n", "utf-8")
+        (d / "proje-durum-panosu.md").write_text("# Pano\n", "utf-8")
+        (d / "alt").mkdir(exist_ok=True); (d / "alt" / "x.md").write_text("gizli", "utf-8")
+        os.symlink("/etc/hostname", d / "bag.md")
+        cerez = self.oturum_cerezi()
+        b = {"Cookie": cerez, "Origin": "https://webkonsol.test"}
+        jb = {**b, "Content-Type": "application/json"}
+        y, veri = self.istek("GET", KOK + "/hafiza", basliklar=b)
+        self.assertEqual(y.status, 200)
+        self.assertIn(">Hafıza</span></a>", veri.decode())
+        notlar = json.loads(self.istek("GET", KOK + "/hafiza/liste", basliklar=b)[1])["notlar"]
+        self.assertEqual([n["ad"] for n in notlar], ["kurallar.md", "proje-durum-panosu.md", "proje-sirli.md"])   # alt dizin ve bağ yok
+        self.assertEqual(notlar[0]["baslik"], "Kurallar")
+        for ad in ("../ayar.json", "bag.md", "alt/x.md", "x.txt"):
+            y, _ = self.istek("GET", KOK + "/hafiza/not?ad=" + quote(ad), basliklar=b)
+            self.assertEqual(y.status, 400, ad)
+        n = json.loads(self.istek("GET", KOK + "/hafiza/not?ad=proje-sirli.md", basliklar=b)[1])
+        self.assertNotIn("Abcdef123456", n["metin"]); self.assertTrue(n["salt_okunur"]); self.assertEqual(n["sir_satiri"], 1)
+        y, _ = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "proje-sirli.md", "metin": "x", "surum": n["surum"]}), jb)
+        self.assertEqual(y.status, 400)
+        y, _ = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "proje-durum-panosu.md", "metin": "x", "surum": "y"}), jb)
+        self.assertEqual(y.status, 400)
+        n = json.loads(self.istek("GET", KOK + "/hafiza/not?ad=kurallar.md", basliklar=b)[1])
+        y, veri = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "kurallar.md", "metin": "# Kurallar\n\niki\n", "surum": n["surum"]}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.assertEqual((d / "kurallar.md").read_text("utf-8"), "# Kurallar\n\niki\n")
+        self.assertEqual(len(list((GECICI / "veri" / "hafiza-yedek").glob("kurallar.md.*"))), 1)
+        # eski sürümle kayıt (bu arada ajan yazdı) → 409, dosya ezilmez
+        y, _ = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "kurallar.md", "metin": "üç", "surum": n["surum"]}), jb)
+        self.assertEqual(y.status, 409)
+        y, _ = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "kurallar.md", "metin": "token=Zx9Zx9Zx9Zx9Zx9", "surum": json.loads(veri)["not"]["surum"]}), jb)
+        self.assertEqual(y.status, 400)                              # sır yazılmaz
+        y, veri = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "proje-yeni.md", "metin": "# Yeni\n", "surum": None}), jb)
+        self.assertEqual(y.status, 200)
+        y, _ = self.istek("POST", KOK + "/hafiza/kaydet", json.dumps({"ad": "proje-yeni.md", "metin": "# Yeni\n", "surum": None}), jb)
+        self.assertEqual(y.status, 400)                              # aynı adla ikinci yeni not
+        self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"hafiza": False}}), jb)
+        try:
+            self.assertEqual(self.istek("GET", KOK + "/hafiza/liste", basliklar=b)[0].status, 404)
+            self.assertNotIn("/hafiza\"", self.istek("GET", KOK + "/ayarlar", basliklar=b)[1].decode())
+        finally:
+            self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"hafiza": True}}), jb)
+        bd = GECICI / "beceri"; (bd / "dagitim").mkdir(parents=True, exist_ok=True)
+        (bd / "dagitim" / "SKILL.md").write_text("---\nname: dagitim\ndescription: Sunucuya dağıtım adımları\n---\n# Dağıtım\n", "utf-8")
+        (bd / ".trash").mkdir(exist_ok=True); (bd / "bos").mkdir(exist_ok=True)
+        eski_b = hafiza.BECERI_DIZINI; hafiza.BECERI_DIZINI = bd
+        try:
+            bl = json.loads(self.istek("GET", KOK + "/hafiza/beceriler", basliklar=b)[1])["beceriler"]
+            self.assertEqual([(x["ad"], x["aciklama"]) for x in bl], [("dagitim", "Sunucuya dağıtım adımları")])
+            self.assertIn("# Dağıtım", json.loads(self.istek("GET", KOK + "/hafiza/beceri?ad=dagitim", basliklar=b)[1])["metin"])
+            self.assertEqual(self.istek("GET", KOK + "/hafiza/beceri?ad=..%2Fx", basliklar=b)[0].status, 400)
+            y, veri = self.istek("POST", KOK + "/hafiza/beceri-sil", json.dumps({"ad": "dagitim"}), jb)
+            self.assertEqual((y.status, json.loads(veri)["beceriler"]), (200, []))
+            self.assertEqual(len(list((GECICI / "veri" / "beceri-yedek").glob("dagitim.*"))), 1)     # silinmedi, yedekte
+        finally:
+            hafiza.BECERI_DIZINI = eski_b
+        self.assertTrue(hafiza.sir_satirlari("-----BEGIN OPENSSH PRIVATE KEY-----"))
+        self.assertFalse(hafiza.sir_satirlari("şifre: /etc/sirlar/x.json"))
+
     def test_rutinler(self):
         import rutin
         import sohbet as sohbet_modulu
@@ -484,7 +624,7 @@ class GirisTest(unittest.TestCase):
             {"ad": "Sabah kontrolü", "metin": "araçsız durum raporu", "saat": "09:00", "gunler": [0, 1, 2, 3, 4], "dizin": "/tmp"}), jb)
         self.assertEqual(y.status, 200, veri)
         r = json.loads(veri)["rutin"]
-        # zamanlama: pazartesi 09:00 çalışır, aynı dakikada ikinci kez çalışmaz, cumartesi çalışmaz
+        # zamanlama: haftanın ilk günü 09:00 çalışır, aynı dakikada ikinci kez çalışmaz, cumartesi çalışmaz
         pzt = datetime(2026, 12, 14, 9, 0, tzinfo=rutin.SAAT_DILIMI)
         cmt = datetime(2026, 12, 12, 9, 0, tzinfo=rutin.SAAT_DILIMI)
         veri_ = rutin.oku(self.sunucu.rutin_yolu)
@@ -584,6 +724,87 @@ class GirisTest(unittest.TestCase):
         self.istek("POST", KOK + f"/sohbet/s/{sid}/sil", "{}", jb)
         self.istek("POST", KOK + "/pano/kart/sil", json.dumps({"id": kart}), jb)
 
+    def test_plan_baglam_ve_turu_geri_al(self):
+        import sohbet as sohbet_modulu
+        sohbet_modulu.CLAUDE = str(Path(__file__).resolve().parent / "sahte_claude.py")
+        cerez = self.oturum_cerezi()
+        b = {"Cookie": cerez, "Origin": "https://webkonsol.test"}
+        jb = {**b, "Content-Type": "application/json"}
+        dizin = Path(tempfile.mkdtemp(prefix="wk-geri-", dir=GECICI))
+        dosya = dizin / "not.txt"
+        dosya.write_text("birinci\nikinci\n", encoding="utf-8")
+        os.chmod(dosya, 0o640)
+        y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "Plan ve geri al", "dizin": str(dizin)}), jb)
+        sid = json.loads(veri)["sohbet"]["id"]
+        al = lambda: json.loads(self.istek("GET", KOK + f"/sohbet/s/{sid}", basliklar=b)[1])
+        # plan modu: CLI'a --permission-mode plan gider; geçersiz mod reddedilir
+        y, _ = self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"mod": "yolo"}), jb)
+        self.assertEqual(y.status, 400)
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"mod": "plan"}), jb)
+        self.assertEqual(json.loads(veri)["sohbet"]["id"], sid)
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": "araçsız argümanlar"}), jb)
+        son = self._bitene_kadar(b, sid)
+        s = al()
+        self.assertEqual(s["mod"], "plan")
+        self.assertTrue([x for x in s["mesajlar"] if x["rol"] == "claude" and x["metin"].endswith("izin=plan")])
+        # bağlam ve kullanım: son çağrının doluluğu, ana modelin penceresi, hesabın limiti
+        self.assertEqual(s["baglam"], {"dolu": 32000, "pencere": 200000})
+        self.assertEqual(s["limit"]["unifiedWindows"]["five_hour"]["utilization"], 0.42)
+        # Planı uygula: mod kalkar, onay mesajı ajana gider (yeni süreç auto ile)
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/plan-uygula", "{}", jb)
+        self.assertEqual(y.status, 200, veri)
+        son = self._bitene_kadar(b, sid, son)
+        s = al()
+        self.assertEqual(s.get("mod"), "")
+        self.assertEqual([x for x in s["mesajlar"] if x["rol"] == "kullanici"][-1]["metin"], sohbet_modulu.PLAN_ONAYI)
+        # turu geri al: değişen dosya eski hâline (izinleriyle), turda açılan dosya silinir
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": f"araçsız dosya düzenle: {dosya}"}), jb)
+        son = self._bitene_kadar(b, sid, son)
+        m = [x for x in al()["mesajlar"] if x["rol"] == "degisiklik"][-1]
+        self.assertRegex(m.get("tur", ""), r"^[0-9a-f]{12}$")
+        self.assertIn("İKİNCİ", dosya.read_text(encoding="utf-8"))
+        self.assertTrue((dizin / "not.txt.yeni").exists())
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/tur-geri-al", json.dumps({"tur": m["tur"]}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.assertEqual(dosya.read_text(encoding="utf-8"), "birinci\nikinci\n")
+        self.assertEqual(os.stat(dosya).st_mode & 0o777, 0o640)
+        self.assertFalse((dizin / "not.txt.yeni").exists())
+        s = al()
+        self.assertTrue([x for x in s["mesajlar"] if x["rol"] == "degisiklik"][-1].get("geri_alindi"))
+        self.assertTrue(s["mesajlar"][-1]["metin"].startswith("Tur geri alındı: 1 dosya eski hâline döndü"))
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/tur-geri-al", json.dumps({"tur": m["tur"]}), jb)
+        self.assertEqual(y.status, 400)                                     # ikinci kez olmaz
+        # ajan bir sonraki mesajda geri alındığını öğrenir (bir kez)
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": "araçsız yankı"}), jb)
+        son = self._bitene_kadar(b, sid, son)
+        cevap = [x["metin"] for x in al()["mesajlar"] if x["rol"] == "claude" and x["metin"].startswith("Aldım")][-1]
+        self.assertIn("geri aldı", cevap)
+        self.assertIn("not.txt", cevap)
+        # turdan sonra elle değişen dosyaya dokunulmaz
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": f"araçsız dosya düzenle: {dosya}"}), jb)
+        son = self._bitene_kadar(b, sid, son)
+        m = [x for x in al()["mesajlar"] if x["rol"] == "degisiklik"][-1]
+        dosya.write_text("elle değişti\n", encoding="utf-8")
+        y, veri = self.istek("POST", KOK + f"/sohbet/s/{sid}/tur-geri-al", json.dumps({"tur": m["tur"]}), jb)
+        self.assertEqual(y.status, 200, veri)
+        self.assertEqual(dosya.read_text(encoding="utf-8"), "elle değişti\n")
+        self.assertIn("sonradan", json.dumps(json.loads(veri)["sonuc"]["atlanan"], ensure_ascii=False).replace("turdan sonra", "sonradan"))
+        # özellik kapalıyken uç kapalı, kanca yedek almaz
+        try:
+            self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"geri_al": False, "plan": False}}), jb)
+            y, _ = self.istek("POST", KOK + f"/sohbet/s/{sid}/tur-geri-al", json.dumps({"tur": m["tur"]}), jb)
+            self.assertEqual(y.status, 400)
+            y, _ = self.istek("POST", KOK + f"/sohbet/s/{sid}/plan-uygula", "{}", jb)
+            self.assertEqual(y.status, 400)
+            dosya.write_text("birinci\nikinci\n", encoding="utf-8")
+            self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": f"araçsız dosya düzenle: {dosya}"}), jb)
+            self._bitene_kadar(b, sid, son)
+            self.assertNotIn("tur", [x for x in al()["mesajlar"] if x["rol"] == "degisiklik"][-1])
+        finally:
+            self.istek("POST", KOK + "/ayarlar", json.dumps({"ozellikler": {"geri_al": True, "plan": True}}), jb)
+        self.istek("POST", KOK + f"/sohbet/s/{sid}/sil", "{}", jb)
+        self.assertFalse(list((GECICI / "veri" / "sohbetler").glob(f"{sid}.yedek")))
+
     def test_model_efor_disa_aktar_istem_ve_mesajdan_kart(self):
         import sohbet as sohbet_modulu
         sohbet_modulu.CLAUDE = str(Path(__file__).resolve().parent / "sahte_claude.py")
@@ -603,13 +824,13 @@ class GirisTest(unittest.TestCase):
         s = json.loads(veri)
         self.assertEqual((s["model"], s["efor"]), ("sonnet", "high"))
         cevap = [x["metin"] for x in s["mesajlar"] if x["rol"] == "claude" and x["metin"].startswith("Argümanlar")][-1]
-        self.assertEqual(cevap, "Argümanlar: --model sonnet --effort high")
+        self.assertEqual(cevap, "Argümanlar: --model sonnet --effort high izin=auto")
         self.istek("POST", KOK + f"/sohbet/s/{sid}/duzenle", json.dumps({"model": "", "efor": ""}), jb)   # varsayılana dön
         self.istek("POST", KOK + f"/sohbet/s/{sid}/mesaj", json.dumps({"metin": "araçsız argümanlar"}), jb)
         self._bitene_kadar(b, sid, son)
         y, veri = self.istek("GET", KOK + f"/sohbet/s/{sid}", basliklar=b)
         cevap = [x["metin"] for x in json.loads(veri)["mesajlar"] if x["rol"] == "claude" and x["metin"].startswith("Argümanlar")][-1]
-        self.assertEqual(cevap.strip(), "Argümanlar:")
+        self.assertEqual(cevap.strip(), "Argümanlar: izin=auto")
         # dışa aktar: Markdown dosyası olarak iner
         y, veri = self.istek("GET", KOK + f"/sohbet/s/{sid}/disa", basliklar=b)
         self.assertEqual(y.status, 200)
@@ -779,6 +1000,13 @@ class GirisTest(unittest.TestCase):
         self.assertEqual(y.status, 200, veri)
         uye_pano = json.loads(self.istek("GET", KOK + "/pano/veri", basliklar={"Cookie": uye})[1])
         self.assertEqual([k["baslik"] for k in uye_pano["kartlar"]], ["uye-isi"])
+        # ajan simgesi üyede de var; karar ekranı kendi panosundan
+        uye_sohbet = self.istek("GET", KOK + "/sohbet", basliklar={"Cookie": uye})[1].decode()
+        self.assertIn("window.ajan", uye_sohbet)
+        self.assertNotIn("__AJAN", uye_sohbet)
+        uye_kart = uye_pano["kartlar"][0]["id"]
+        self.assertIn("uye-isi", self.istek("GET", KOK + f"/karar?k={uye_kart}", basliklar={"Cookie": uye})[1].decode())
+        self.assertNotIn("yonetici-gizli", self.istek("GET", KOK + f"/karar?k={gizli}", basliklar={"Cookie": uye})[1].decode())
         self.assertTrue((hesap.ev("wk-ali") / ".webkonsol" / "pano.json").exists())
         bakis = json.loads(self.istek("GET", KOK + "/pano/veri?hesap=wk-ali", basliklar={"Cookie": yon})[1])
         self.assertEqual([k["baslik"] for k in bakis["kartlar"]], ["uye-isi"])
@@ -787,6 +1015,7 @@ class GirisTest(unittest.TestCase):
         sayfa = self.istek("GET", KOK + "/pano?hesap=wk-ali", basliklar={"Cookie": yon})[1].decode()
         self.assertIn('data-hesap="wk-ali"', sayfa)
         self.assertNotIn("<nav class=\"hesap-sec\"", self.istek("GET", KOK + "/pano", basliklar={"Cookie": uye})[1].decode())
+        self.assertEqual(self.istek("GET", KOK + "/hafiza/liste", basliklar={"Cookie": uye})[0].status, 404)   # hafıza yalnız yönetici
         # sohbet: üye yalnız kendi evinde, yöneticinin sohbetine erişemez; yönetici hepsini görür
         y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "kaçamak", "dizin": "/root"}), jb(uye))
         self.assertEqual(y.status, 400)
@@ -807,7 +1036,7 @@ class GirisTest(unittest.TestCase):
                          {s_uye["id"]: "ali", s_yon["id"]: None})
         self.assertEqual(self.istek("GET", KOK + f"/sohbet/s/{s_uye['id']}", basliklar={"Cookie": yon})[0].status, 200)
         self.assertEqual(self.istek("POST", KOK + f"/sohbet/s/{s_uye['id']}/screen", "{}", jb(yon))[0].status, 400)
-        self.assertNotIn(s_uye["id"], [s["id"] for s in self.sunucu.sohbet_listesi()])     # Telegram listesi
+        self.assertNotIn(s_uye["id"], [s["id"] for s in self.sunucu.sohbet_listesi()])
         # notlar hesaba özel
         self.istek("POST", KOK + "/notlar", json.dumps({"metin": "yönetici notu"}), jb(yon))
         self.addCleanup(lambda: self.istek("POST", KOK + "/notlar/temizle", "{}", jb(self.oturum_cerezi())))
@@ -878,6 +1107,58 @@ class GirisTest(unittest.TestCase):
         (hesap.ev("wk-ali") / ".claude").symlink_to(hedef)
         self.assertFalse(hesap.anahtari_dagit("wk-ali"))
         self.assertEqual(list(hedef.iterdir()), [])
+
+    def test_cihaz_eslesme_ve_api(self):
+        js = {"Content-Type": "application/json"}
+        api = lambda islem, veri, b=None: self.istek("POST", KOK + "/cihaz/api/" + islem, json.dumps(veri), {**js, **(b or {})})
+        y, veri = api("istek", {"ad": "MacBook", "isletim": "macos"})
+        self.assertEqual(y.status, 200)
+        istek = json.loads(veri)
+        # girişsiz onay sayfası girişe gider, kod çerezde döner
+        y, _ = self.istek("GET", KOK + "/cihaz/onay?kod=" + istek["kod"])
+        self.assertEqual(y.status, 303)
+        self.assertIn("wk_cihaz=" + istek["kod"], y.getheader("Set-Cookie"))
+        cerez = self.oturum_cerezi()
+        y, _ = self.istek("GET", KOK + "/sohbet", basliklar={"Cookie": f"{cerez}; wk_cihaz={istek['kod']}"})
+        self.assertEqual(y.getheader("Location"), KOK + "/cihaz/onay?kod=" + istek["kod"])
+        y, veri = self.istek("GET", KOK + "/cihaz/onay?kod=" + istek["kod"], basliklar={"Cookie": cerez})
+        self.assertIn("MacBook", veri.decode())
+        self.assertIn("Onayla", veri.decode())
+        # cihaz uçları belirteçsiz 401
+        y, _ = api("bekle", {})
+        self.assertEqual(y.status, 401)
+        y, veri = api("istek-durum", {"istek": istek["istek"]})
+        self.assertEqual(json.loads(veri)["durum"], "bekliyor")
+        y, veri = self.istek("POST", KOK + "/cihaz/onay", urlencode({"kod": istek["kod"], "ad": "İş Mac"}),
+                             {"Cookie": cerez, "Content-Type": "application/x-www-form-urlencoded",
+                              "Origin": "https://webkonsol.test"})
+        self.assertEqual(y.status, 200)
+        self.assertIn("Cihaz eklendi", veri.decode())
+        y, veri = api("istek-durum", {"istek": istek["istek"]})
+        d = json.loads(veri)
+        self.assertEqual(d["durum"], "onaylandi")
+        yetki = {"Authorization": "Bearer " + d["belirtec"]}
+        y, veri = api("bekle", {"ev": "/Users/k", "calisanlar": [], "sure": 0}, yetki)
+        self.assertEqual(y.status, 200)
+        self.assertEqual(json.loads(veri)["isler"], [])
+        y, veri = self.istek("GET", KOK + "/sohbet/liste", basliklar={"Cookie": cerez})
+        cihazlar = json.loads(veri)["cihazlar"]
+        self.assertEqual([(c["ad"], c["cevrimici"]) for c in cihazlar], [("İş Mac", True)])
+        y, veri = api("senk/al", {"yol": "../etc/passwd"}, yetki)
+        self.assertEqual(y.status, 400)
+        y, veri = api("pano", {"arg": ["ozet"]}, yetki)
+        self.assertEqual(y.status, 200)
+        self.assertIn("kod", json.loads(veri))
+        # yeni sohbet cihaza bağlanır
+        y, veri = self.istek("POST", KOK + "/sohbet/yeni", json.dumps({"ad": "mac", "dizin": "~", "cihaz": d["cihaz"]}),
+                             {"Cookie": cerez, **js})
+        self.assertEqual(json.loads(veri)["sohbet"]["cihaz"], d["cihaz"])
+        self.sunucu.sohbet.sil(json.loads(veri)["sohbet"]["id"])
+        # kaldırılınca belirteç geçmez
+        y, _ = self.istek("POST", KOK + "/cihaz/sil", json.dumps({"id": d["cihaz"]}), {"Cookie": cerez, **js})
+        self.assertEqual(y.status, 200)
+        y, _ = api("bekle", {}, yetki)
+        self.assertEqual(y.status, 401)
 
 
 if __name__ == "__main__":

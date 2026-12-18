@@ -1,6 +1,6 @@
 """Zamanlanmış işler (rutinler): belirlenen gün ve saatte Claude'a giden görevler.
 
-Kayıt VERI/rutinler.json. Her çalıştırma yeni bir sohbet açar ("⏰ ad · tarih"); sonuç Telegram'a da gelir.
+Kayıt VERI/rutinler.json. Her çalıştırma yeni bir sohbet açar ("⏰ ad · tarih"); sonuç telefona bildirim olarak da gelir.
 Saat Türkiye saatidir. Sunucu kapalıyken kaçırılan çalıştırma sonradan yapılmaz (birikip birden başlamasın).
 Rutinleri yalnız yönetici tanımlar; Claude kendiliğinden rutin açmaz.
 """
@@ -55,7 +55,7 @@ def kaydet(yol: Path, alanlar: dict) -> dict:
          "saat": str(alanlar.get("saat") or "").strip(),
          "dizin": str(alanlar.get("dizin") or "").strip() or "/root",
          "acik": alanlar.get("acik") is not False,
-         "sessiz": alanlar.get("sessiz") is True}   # yalnız sorun bulursa Telegram'a yazar
+         "sessiz": alanlar.get("sessiz") is True}   # yalnız sorun bulursa bildirim gider
     if not SAAT.fullmatch(r["saat"]):
         raise RutinHatasi("Saat SS:DD biçiminde olmalı (ör. 09:00).")
     gunler = alanlar.get("gunler")
@@ -120,7 +120,7 @@ def zamani_gelenler(veri: dict, an: datetime) -> list[dict]:
 
 def gorev_metni(r: dict) -> str:
     return (f"[Zamanlanmış iş: {r['ad']}]\nBu mesajı webkonsol'daki bir rutin gönderdi; kullanıcı şu an başında "
-            "olmayabilir. İşi yap, sonunda kısa bir özet yaz (sonuç Telegram'a da gider). Pano kartı açma. Riskli ya da "
+            "olmayabilir. İşi yap, sonunda kısa bir özet yaz (ilk satırları telefona bildirim olarak gider). Pano kartı açma. Riskli ya da "
             "geri alınamaz bir adım gerekiyorsa yapma, özetinde kullanıcıya sor.\n\n"
             + (f"Kullanıcı yalnız sorun olunca haber almak istiyor: bildirilecek bir sorun yoksa son yanıtının ilk satırı "
                f"tam olarak \"{SORUN_YOK}\" olsun, ardından tek cümlelik özet yaz.\n\n" if r.get("sessiz") else "")

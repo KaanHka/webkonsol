@@ -40,7 +40,7 @@ async function girisYap(s) {
   await s.fill('input[name=k]', 'yonetici');
   await s.fill('input[name=s]', SIFRE);
   await s.fill('input[name=kod]', totp());
-  await Promise.all([s.waitForURL(TABAN + '/'), s.click('button[type=submit]')]);
+  await Promise.all([s.waitForURL(TABAN + '/sohbet'), s.click('button[type=submit]')]);
 }
 // istek aracı Secure çerezi http'de göndermez: API çağrıları sayfanın içinden
 const api = (s, yol, govde) => s.evaluate(([u, g]) => fetch(u, g === null ? {cache: 'no-store'} :
@@ -97,7 +97,7 @@ try {
     .includes('Ne|Neden önemli|Şu anki durum|Senden beklenen|Teknik not / kaynak'));
   await s.screenshot({ path: `${CIKTI}/pano-panel.png` });
 
-  // karar: ilk tık onay ister, ikinci tık yazar
+  // karar: ilk tık onay ister, ikinci tık kaydeder
   const secenek = s.locator('#panel-govde .secenek', { hasText: 'Evet' });
   await secenek.click();
   kontrol('karar ilk tıkla yazılmaz', (await secenek.textContent()).includes('Emin misin') && (await kart(s, 7)).durum === 'karar');

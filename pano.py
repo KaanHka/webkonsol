@@ -8,7 +8,8 @@ Dosyalar (varsayılan /var/lib/webkonsol, izin 600):
   pano.json            sutunlar, projeler, kartlar, kararlar, rev
   pano.json.kilit      fcntl.flock kilidi: web ve komut satırı aynı anda yazınca veri bozulmaz
   pano-olaylar.jsonl   her değişiklik bir satır (karar metni tam)
-  /root/memory/proje-durum-panosu.md   her yazmadan sonra yeniden üretilir; AI oturumları iş başında okur
+  <hafıza>/proje-durum-panosu.md   her yazmadan sonra yeniden üretilir; AI oturumları iş başında okur
+                                   (hafıza dizini: WEBKONSOL_HAFIZA, varsayılan ~/hafiza)
 
 Sohbet bağı: webkonsol Claude'u WEBKONSOL_SOHBET=<sohbet> ile başlatır; o süreçten verilen `pano ekle/guncelle`
 kartı sohbete bağlar (kart["sohbet"]; bir sohbetin çok kartı olabilir). `pano tur-sonu` o süreçlerin Stop kancasıdır:
@@ -47,15 +48,17 @@ ONCELIK_SIRA = {"yuksek": 0, "orta": 1, "dusuk": 2}
 VARSAYILAN_PROJELER = [
     {"id": "genel", "ad": "Genel"},
 ]
-ALANLAR = ("proje", "baslik", "ozet", "aciklama", "durum", "oturum", "oncelik", "secenekler")
+ALANLAR = ("proje", "baslik", "ozet", "aciklama", "durum", "oturum", "oncelik", "secenekler", "deneme", "adres")
 SINIR = {"baslik": 200, "ozet": 1000, "aciklama": 12000, "oturum": 64, "metin": 8000, "karar": 4000,
-         "proje": 60, "secenek": 300}
+         "proje": 60, "secenek": 300, "deneme": 1500, "adres": 500}
 # lower() "İ"yi birleşik noktalı "i̇"ye çevirir: kimlik üretmeden önce Türkçe harfler düzleştirilir
 TURKCE_HARF = str.maketrans({"İ": "i", "I": "i", "ı": "i", "ç": "c", "Ç": "c", "ğ": "g", "Ğ": "g", "ö": "o",
                              "Ö": "o", "ş": "s", "Ş": "s", "ü": "u", "Ü": "u", "â": "a", "î": "i", "û": "u"})
 OTURUM_BICIMI = re.compile(r"[A-Za-z0-9._-]{0,64}")
 SOHBET_BICIMI = re.compile(r"[0-9a-f]{8}")
 PROJE_KIMLIGI = re.compile(r"[a-z0-9-]{1,32}")
+# Proje renkleri (arayüzde [data-renk]); proje listesi değişkendir, renk adla değil kayıtla taşınır
+RENKLER = ("mavi", "yesil", "mor", "turkuaz", "gul", "lacivert", "zeytin", "kiremit", "lila", "gri")
 
 
 class PanoHatasi(ValueError):
@@ -73,7 +76,8 @@ def yollar() -> Yollar:
     veri = Path(os.environ.get("WEBKONSOL_VERI", "/var/lib/webkonsol"))
     dosya = Path(os.environ.get("PANO_DOSYA", str(veri / "pano.json")))
     olay = Path(os.environ.get("PANO_OLAY_DOSYA", str(dosya.with_name("pano-olaylar.jsonl"))))
-    hafiza = os.environ.get("PANO_HAFIZA_DOSYA", "/root/memory/proje-durum-panosu.md")
+    hafiza = os.environ.get("PANO_HAFIZA_DOSYA", str(Path(os.environ.get("WEBKONSOL_HAFIZA") or Path.home() / "hafiza")
+                                                     / "proje-durum-panosu.md"))
     return Yollar(dosya, olay, Path(hafiza) if hafiza else None)
 
 
@@ -117,13 +121,37 @@ def varsayilan_projeler() -> list[dict]:
     return projeler
 
 
+def proje_simgesi(ad: str) -> str:
+    """İki kelimenin baş harfleri ("Web sitesi" → "WS") ya da tek kelimenin ilk iki harfi ("Mağaza" → "Ma")."""
+    kelimeler = re.findall(r"\w+", ad)
+    if not kelimeler:
+        return "?"
+    buyuk = lambda h: h.replace("i", "İ").upper()
+    return buyuk(kelimeler[0][0]) + (buyuk(kelimeler[1][0]) if len(kelimeler) > 1 else kelimeler[0][1:2])
+
+
+def _bos_renk(projeler: list[dict]) -> str:
+    sayim = {r: sum(1 for p in projeler if p.get("renk") == r) for r in RENKLER}
+    return min(RENKLER, key=lambda r: sayim[r])         # en az kullanılan; eşitlikte sıradaki
+
+
+def projeleri_tamamla(projeler: list[dict]) -> None:
+    """Rengi olmayan projeye renk verir; ilk yazmada kalıcı olur. Simge boşsa addan üretilir."""
+    for p in projeler:
+        if p.get("renk") not in RENKLER:
+            p["renk"] = _bos_renk(projeler)
+        if not p.get("simge_elle"):
+            p["simge"] = proje_simgesi(p["ad"])
+
+
 def oku(y: Yollar | None = None) -> dict:
     y = y or yollar()
     veri = g.json_oku(y.dosya, {})
     if not veri:
-        return bos_pano()
+        veri = bos_pano()
     for anahtar, deger in bos_pano().items():
         veri.setdefault(anahtar, deger)
+    projeleri_tamamla(veri["projeler"])
     return veri
 
 
@@ -222,6 +250,11 @@ def _alanlari_temizle(veri: dict, alanlar: dict, yeni: bool) -> dict:
             if not OTURUM_BICIMI.fullmatch(deger):
                 raise PanoHatasi("oturum adı yalnız harf, rakam, nokta, alt çizgi, tire")
             temiz[alan] = deger
+        elif alan == "adres":                           # tam adres ya da webkonsol içi yol ("/pano")
+            deger = _metin(deger, "adres")
+            if deger and not re.fullmatch(r"(https?://|/(?!/))[^\s<>\"\\]*", deger):
+                raise PanoHatasi("adres https://… ya da /sayfa biçiminde olmalı")
+            temiz[alan] = deger
         elif alan == "secenekler":
             if not isinstance(deger, list) or len(deger) > 8:
                 raise PanoHatasi("seçenekler en çok 8 maddelik liste olmalı")
@@ -266,6 +299,7 @@ def yeni_kart(veri: dict, alanlar: dict, yazan: str) -> tuple[dict, dict]:
             "ozet": temiz.get("ozet", ""), "aciklama": temiz.get("aciklama", ""),
             "durum": temiz.get("durum", "sirada"), "oturum": temiz.get("oturum", ""),
             "oncelik": temiz.get("oncelik", "orta"), "secenekler": temiz.get("secenekler", []),
+            "deneme": temiz.get("deneme", ""), "adres": temiz.get("adres", ""),
             "sohbet": bu_sohbet(), "karar": "", "notlar": [], "olusturma": zaman, "guncelleme": zaman, "yazan": yazan}
     veri["sonraki_id"] = kart["id"] + 1
     veri["kartlar"].append(kart)
@@ -297,6 +331,21 @@ def kart_guncelle(kimlik, alanlar: dict, yazan: str, y: Yollar | None = None):
         if "durum" in degisen:
             return kart, [_olay("durum", kart, metin=f"{SUTUN_ADI[eski_durum]} → {SUTUN_ADI[kart['durum']]}")]
         return kart, [_olay("guncelle", kart, metin=", ".join(sorted(degisen)))]
+    return degistir(islem, yazan, y)
+
+
+def deneme_sonucu(kimlik, calisiyor: bool, metin: str, yazan: str, y: Yollar | None = None):
+    """Kullanıcı Test'teki kartı denedi: çalışıyorsa kart biter, sorun varsa notuyla Sırada'ya döner."""
+    def islem(veri):
+        kart = _kart(veri, kimlik)
+        if kart["durum"] != "test":
+            raise PanoHatasi("kart Test'te değil")
+        temiz = _metin(metin, "metin", gerekli=not calisiyor)
+        kart["notlar"].append({"zaman": simdi(), "yazan": yazan,
+                               "metin": ("Denendi, çalışıyor." if calisiyor else "Denendi, sorun var:") + (f" {temiz}" if temiz else "")})
+        kart.pop("ara", None)
+        kart.update(durum="bitti" if calisiyor else "sirada", guncelleme=simdi())
+        return kart, [_olay("durum", kart, metin=f"{SUTUN_ADI['test']} → {SUTUN_ADI[kart['durum']]}")]
     return degistir(islem, yazan, y)
 
 
@@ -434,16 +483,34 @@ def not_sil(kimlik, sira, zaman: str, yazan: str, y: Yollar | None = None):
     return degistir(islem, yazan, y)
 
 
-def proje_ekle(ad: str, yazan: str, kimlik: str | None = None, y: Yollar | None = None):
-    """Yeni proje ya da (kimlik varsa) yeniden adlandırma."""
+def proje_ekle(ad: str, yazan: str, kimlik: str | None = None, y: Yollar | None = None, *,
+               renk: str | None = None, simge: str | None = None):
+    """Yeni proje ya da (kimlik varsa) düzenleme. renk/simge None: olduğu gibi kalır; simge "": addan üretilir."""
+    def gorunus(p, projeler):
+        if renk is not None:
+            if renk not in RENKLER:
+                raise PanoHatasi(f"renk yok: {renk} (renkler: {', '.join(RENKLER)})")
+            p["renk"] = renk
+        if simge is not None:
+            harf = _metin(simge, "simge")
+            if len(harf) > 2:
+                raise PanoHatasi("simge en çok 2 karakter")
+            p.pop("simge_elle", None)
+            if harf:
+                p.update(simge=harf, simge_elle=True)
+        projeleri_tamamla(projeler)
+
     def islem(veri):
         temiz = _metin(ad, "proje", gerekli=True)
         if kimlik:
             for p in veri["projeler"]:
                 if p["id"] == kimlik:
                     eski = p["ad"]
+                    if any(d is not p and d["ad"].lower() == temiz.lower() for d in veri["projeler"]):
+                        raise PanoHatasi(f"proje zaten var: {temiz}")
                     p["ad"] = temiz
-                    return p, [_olay("proje", proje=p["id"], metin=f"{eski} → {temiz}")]
+                    gorunus(p, veri["projeler"])
+                    return p, [_olay("proje", proje=p["id"], metin=f"{eski} → {temiz}" if eski != temiz else "görünüş")]
             raise PanoHatasi(f"proje yok: {kimlik}")
         yeni_kimlik = re.sub(r"[^a-z0-9]+", "-", temiz.translate(TURKCE_HARF).lower()).strip("-")[:32]
         if not PROJE_KIMLIGI.fullmatch(yeni_kimlik or ""):
@@ -452,6 +519,7 @@ def proje_ekle(ad: str, yazan: str, kimlik: str | None = None, y: Yollar | None 
             raise PanoHatasi(f"proje zaten var: {temiz}")
         p = {"id": yeni_kimlik, "ad": temiz}
         veri["projeler"].append(p)
+        gorunus(p, veri["projeler"])
         return p, [_olay("proje", proje=p["id"], metin=f"eklendi: {temiz}")]
     return degistir(islem, yazan, y)
 
@@ -626,7 +694,7 @@ def tur_sonu(girdi: dict, y: Yollar | None = None, hafiza_dizini: Path | None = 
     sid = bu_sohbet()
     if not sid or girdi.get("stop_hook_active"):
         return ""
-    hafiza_dizini = hafiza_dizini or Path(os.environ.get("WEBKONSOL_HAFIZA") or "/root/memory")
+    hafiza_dizini = hafiza_dizini or Path(os.environ.get("WEBKONSOL_HAFIZA") or Path.home() / "hafiza")
     eksik = []
     panosuz = os.environ.get("WEBKONSOL_PANOSUZ") == "1"      # Pano kapalı ya da rutin: yalnız hafıza
     suren = [] if panosuz else [k for k in oku(y)["kartlar"] if k.get("sohbet") == sid and k["durum"] == "yapiliyor"]
@@ -668,6 +736,10 @@ def _kart_yaz(veri: dict, k: dict) -> str:
         s.append("  açıklama:\n" + "\n".join("    " + x for x in k["aciklama"].splitlines()))
     if k.get("secenekler"):
         s.append("  seçenekler: " + " / ".join(k["secenekler"]))
+    if k.get("deneme"):
+        s.append("  nasıl denenir:\n" + "\n".join("    " + x for x in k["deneme"].splitlines()))
+    if k.get("adres"):
+        s.append(f"  adres: {k['adres']}")
     for n in k.get("yorumlar", []):
         s.append(f"  yorum ({tsi(n.get('zaman'))}, {n.get('yazan', '')}{', okundu' if n.get('okundu') else ''}): {n['metin']}")
     if k.get("karar"):
@@ -698,6 +770,8 @@ def main(argv: list[str] | None = None) -> int:
         a.add_argument("--oturum", help="screen oturumu (ör. api)")
         a.add_argument("--oncelik", choices=list(ONCELIKLER))
         a.add_argument("--secenek", action="append", help="karar seçeneği (tekrarlanabilir)")
+        a.add_argument("--deneme", help="Test kartında kullanıcının izleyeceği 2-3 kısa adım (her satıra bir adım)")
+        a.add_argument("--adres", help="denenecek sayfa: https://… ya da webkonsol içinde /sayfa")
 
     kart_secenekleri(alt.add_parser("ekle", help="yeni kart"), True)
     gu = alt.add_parser("guncelle", help="kartı güncelle (yalnız verilen alanlar)")
@@ -716,6 +790,8 @@ def main(argv: list[str] | None = None) -> int:
     pr = alt.add_parser("proje", help="proje ekle ya da --id ile yeniden adlandır")
     pr.add_argument("ad")
     pr.add_argument("--id")
+    pr.add_argument("--renk", choices=RENKLER)
+    pr.add_argument("--simge", help="en çok 2 karakter; boş verilirse addan üretilir")
     alt.add_parser("sohbet", help="bu sohbetin kartları (yalnız webkonsol sohbetinde)")
     alt.add_parser("tur-sonu", help="Claude Code Stop kancası (webkonsol kullanır)")
     alt.add_parser("projeler", help="projeleri listele")
@@ -759,7 +835,8 @@ def main(argv: list[str] | None = None) -> int:
                     print("(kart yok)")
         elif a.komut in ("ekle", "guncelle"):
             alanlar = {"proje": a.proje, "baslik": a.baslik, "ozet": a.ozet, "aciklama": a.aciklama,
-                       "durum": a.durum, "oturum": a.oturum, "oncelik": a.oncelik, "secenekler": a.secenek}
+                       "durum": a.durum, "oturum": a.oturum, "oncelik": a.oncelik, "secenekler": a.secenek,
+                       "deneme": a.deneme, "adres": a.adres}
             if a.komut == "ekle":
                 veri, kart = kart_ekle(alanlar, a.yazan)
                 print(f"eklendi: #{kart['id']} {kart['baslik']}")
@@ -780,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
             veri, kart = kart_sil(a.id, a.yazan)
             print(f"silindi: #{kart['id']} {kart['baslik']}")
         elif a.komut == "proje":
-            veri, p = proje_ekle(a.ad, a.yazan, a.id)
+            veri, p = proje_ekle(a.ad, a.yazan, a.id, renk=a.renk, simge=a.simge)
             print(f"proje: {p['id']} = {p['ad']}")
         elif a.komut == "projeler":
             for p in veri["projeler"]:

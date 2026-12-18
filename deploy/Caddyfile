@@ -1,4 +1,4 @@
-# /etc/caddy/Caddyfile — webkonsol (kaynak: deploy/Caddyfile, "kur.sh --caddy" yazar)
+# /etc/caddy/Caddyfile — webkonsol (kaynak: deploy/Caddyfile, "kur.sh --caddy" kaydeder)
 {
 	# 80 portu duvarda kapalı: Caddy 80'e hiç bağlanmaz, sertifikayı 443 üzerinden
 	# (TLS-ALPN) alır. Yönetim API'si kapalı: yerel bir servis Caddy ayarını değiştiremesin.

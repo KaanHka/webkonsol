@@ -41,8 +41,8 @@ try {
   await u.fill('input[name=s2]', SIFRE);
   await u.fill('input[name=kod]', totp(anahtar));
   await u.screenshot({path: CIKTI + '/1-kayit.png'});
-  await Promise.all([u.waitForURL(TABAN + '/'), u.click('button[type=submit]')]);
-  kontrol('kayıt sonrası listeye düşer', u.url() === TABAN + '/');
+  await Promise.all([u.waitForURL(TABAN + '/sohbet'), u.click('button[type=submit]')]);
+  kontrol('kayıt sonrası listeye düşer', u.url() === TABAN + '/sohbet');
   const d2 = await (await tarayici.newContext()).newPage();
   const r = await d2.goto(DAVET);
   kontrol('davet ikinci kez kullanılamaz', r.status() === 404);
@@ -82,6 +82,7 @@ try {
   await u.goto(TABAN + '/sohbet#' + sid);
   await bekle(1500);
   await u.screenshot({path: CIKTI + '/4-uye-sohbet.png'});
+  kontrol('üyede de ajan simgesi var', await u.evaluate(() => typeof window.ajan.laf('dusun') === 'string'));
   await u.goto(TABAN + '/pano');
   await bekle(1200);
   await u.screenshot({path: CIKTI + '/5-uye-pano.png'});
@@ -92,7 +93,7 @@ try {
   const y = await (await tarayici.newContext({viewport: {width: 1280, height: 800}})).newPage();
   await y.goto(TABAN + '/');
   await y.fill('input[name=k]', 'yonetici'); await y.fill('input[name=s]', SIFRE); await y.fill('input[name=kod]', totp(ANAHTAR));
-  await Promise.all([y.waitForURL(TABAN + '/'), y.click('button[type=submit]')]);
+  await Promise.all([y.waitForURL(TABAN + '/sohbet'), y.click('button[type=submit]')]);
   const yl = await api(y, '/oturumlar.json');
   kontrol('yönetici üyenin screen\'ini görür', yl.oturumlar.some(o => o.hedef === ac.oturum.hedef));
   await y.screenshot({path: CIKTI + '/6-yonetici-liste.png'});

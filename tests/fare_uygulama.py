@@ -1,5 +1,5 @@
 """Test uygulaması: Claude Code gibi fare izlemeyi açar (DECSET 1000 + SGR 1006), gelen fare olaylarını ve
-yazılan metni bir günlüğe yazar. Yalnız e2e testinin kendi screen oturumunda çalışır."""
+yazılan metni bir günlüğe kaydeder. Yalnız e2e testinin kendi screen oturumunda çalışır."""
 import os
 import re
 import select

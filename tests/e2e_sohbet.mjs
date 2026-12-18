@@ -41,7 +41,7 @@ async function girisYap(s) {
   await s.fill('input[name=k]', 'yonetici');
   await s.fill('input[name=s]', SIFRE);
   await s.fill('input[name=kod]', totp());
-  await Promise.all([s.waitForURL(TABAN + '/'), s.click('button[type=submit]')]);
+  await Promise.all([s.waitForURL(TABAN + '/sohbet'), s.click('button[type=submit]')]);
 }
 const api = (s, yol, govde) => s.evaluate(([u, g]) => fetch(u, g === null ? {cache: 'no-store'} :
   {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(g)}).then(r => r.json()), [TABAN + yol, govde ?? null]);
@@ -57,9 +57,11 @@ try {
   kontrol('üst çubukta Sohbet bağlantısı', await s.locator('header.ust a', { hasText: 'Sohbet' }).count() === 1);
   await s.goto(TABAN + '/sohbet');
   kontrol('boş durum', await kosul(async () => !(await s.locator('#liste-bos').isHidden())));
+  kontrol('karşılamada ajan boşta', await kosul(() => s.evaluate(() => document.getElementById('ajan').classList.contains('bosta'))));
 
   // yeni sohbet + mesaj + akış
   await s.click('#yeni-ac');
+  await s.click('#ilk-secenek');
   await s.fill('#yeni-form input[name=ad]', 'E2E sohbet');
   await s.fill('#yeni-form input[name=dizin]', '/tmp');
   await s.click('#yeni-form button[type=submit]');
@@ -78,21 +80,25 @@ try {
   // canlı evre: "Ajan düşünüyor" → yazıyor → alt ajan; alt ajanın adımları Agent satırında
   await s.fill('#metin', 'düşün araçsız alt ajan yavaş');
   await s.press('#metin', 'Enter');
-  kontrol('evre: Ajan düşünüyor', await kosul(async () => !(await s.locator('#evre').isHidden()) && (await s.textContent('#evre-yazi')) === 'Ajan düşünüyor'));
+  kontrol('evre: Ajan düşünüyor', await kosul(async () => !(await s.locator('#evre').isHidden()) && (await s.textContent('#evre-yazi')) === 'Düşünüyor…'));
+  kontrol('küçük ajan düşünüyor', await s.locator('#evre-isaret .ajan.dusun').count() === 1);
   kontrol('üst çubukta da evre', (await s.textContent('#s-durum')).includes('Ajan düşünüyor'));
   await s.screenshot({ path: `${CIKTI}/sohbet-dusunuyor.png` });
-  kontrol('evre: Alt ajan çalışıyor, son adım görünüyor', await kosul(async () => (await s.textContent('#evre-yazi')) === 'Alt ajan çalışıyor'
+  kontrol('evre: Alt ajan çalışıyor, son adım görünüyor', await kosul(async () => (await s.textContent('#s-durum')).includes('Alt ajan çalışıyor')
     && (await s.locator('.m-arac.ajan .alt-son').count()) === 1));
   await s.screenshot({ path: `${CIKTI}/sohbet-alt-ajan.png` });
   kontrol('alt ajan bitti: 2 adım, evre gizli', await kosul(async () => (await s.locator('.m-arac.ajan .alt-adimlar li').count()) === 2
     && (await s.locator('#evre').isHidden()) && (await s.locator('.m-arac.ajan .alt-son').count()) === 0));
+  kontrol('bitince ajan kutluyor, sonra kalkıyor', await kosul(async () => await s.locator('.evre-son .ajan.kutla').count() === 1)
+    && await kosul(async () => await s.locator('.evre-son').count() === 0));
   kontrol('alt ajan metni ana yanıta karışmadı', !(await s.locator('.m-claude').allTextContents()).some(t => t.includes('alt ajan metni')));
   kontrol('ajanın sırası başlıklı', (await s.locator('.m-kim').count()) >= 2);
 
   // aynı anda iki alt ajan: üstte özet, evrede sayı, her biri kendi kartında
   await s.fill('#metin', 'iki alt ajan yavaş araçsız');
   await s.press('#metin', 'Enter');
-  kontrol('evre: 2 alt ajan çalışıyor', await kosul(async () => (await s.textContent('#evre-yazi')) === '2 alt ajan çalışıyor'));
+  kontrol('iki alt ajan için iki küçük ajan', await kosul(async () => await s.locator('#evre-isaret .ajan.calis').count() === 2));
+  kontrol('evre: 2 alt ajan çalışıyor', await kosul(async () => (await s.textContent('#s-durum')).includes('2 alt ajan çalışıyor') && /^2 /.test(await s.textContent('#evre-yazi'))));
   kontrol('alt ajan özeti: 2 alt ajan · 2 çalışıyor', (await s.locator('.alt-ozet').last().textContent()) === '2 alt ajan · 2 çalışıyor');
   kontrol('her alt ajan ne yaptığıyla', (await s.locator('.m-arac.ajan .alt-is').allTextContents()).slice(-2).join('|') === 'Dosyaları tara|Logları incele');
   await s.screenshot({ path: `${CIKTI}/sohbet-iki-alt-ajan.png` });
@@ -176,6 +182,23 @@ try {
   await geri.click();
   kontrol('geri alındı, metin yazma alanında', await kosul(async () => (await kullanici()).length === once - 1 && (await s.inputValue('#metin')) === 'bekleyen A araçsız'));
   await s.fill('#metin', '');
+
+  // düzenle: mesaj yerinde düzeltilir, konuşma oradan sürer; yeniden üret son yanıtı yeniler
+  const sayi1 = (await kullanici()).length;
+  await s.locator('.m-sar').last().hover();
+  await s.locator('.m-sar').last().getByRole('button', { name: 'Düzenle' }).click();
+  kontrol('düzenle kutusu açıldı', await kosul(async () => (await s.locator('.m-duzen-metin').count()) === 1));
+  await s.fill('.m-duzen-metin', 'düzeltilmiş araçsız');
+  await s.screenshot({ path: `${CIKTI}/sohbet-mesaj-duzenle.png` });
+  await s.press('.m-duzen-metin', 'Enter');
+  await bosta();
+  const sonK = await kullanici();
+  kontrol('düzenlenen mesaj yerine geçti', await kosul(async () => (await kullanici()).length === sayi1 && (await kullanici()).at(-1) === 'düzeltilmiş araçsız'), sonK.slice(-2).join(' | '));
+  kontrol('Yeniden üret son yanıtta', await kosul(async () => (await s.locator('.m-yeniden').count()) === 1));
+  await s.locator('.m-yeniden').click();
+  await s.locator('.m-yeniden').click();
+  await bosta();
+  kontrol('yeniden üretildi, mesaj sayısı aynı', await kosul(async () => (await kullanici()).length === sayi1 && (await s.locator('.m-yeniden').count()) === 1));
 
   // görsel: dosya seç + yapıştır, gönder, konuşmada görünür
   const png = Buffer.from(await s.evaluate(() => { const c = document.createElement('canvas'); c.width = 2600; c.height = 1300;
@@ -306,6 +329,9 @@ try {
   await sec.click(); await sec.click();
   kontrol('karar sohbete gitti, kart yapılıyor', await kosul(async () => await durumu(kart.id) === 'yapiliyor' && (await s.textContent('#claude-akis')).includes('Kararım: Yavaş olsun')));
   await Promise.all([s.waitForURL(/\/sohbet#/), s.click('#claude-git')]);
+  kontrol('görevler varsayılan kapalı', await kosul(async () => (await s.locator('#gorev-ac').isVisible()) && (await s.locator('#gorevler').isHidden())));
+  await s.screenshot({ path: `${CIKTI}/sohbet-gorev-kapali.png` });
+  await s.click('#gorev-ac');
   kontrol('sohbette görev şeridi', await kosul(async () => await s.locator('#gorevler a').count() === 3));
   await s.screenshot({ path: `${CIKTI}/sohbet-gorevler.png` });
   kontrol('bağlantı sohbeti açtı', await kosul(async () => (await s.textContent('#s-ad')).includes('E2E görev kartı')));
@@ -317,7 +343,8 @@ try {
   kontrol("screen'siz sohbette Screen oluştur", await kosul(async () => (await s.textContent('#screen')) === 'Screen oluştur'));
   await s.fill('#metin', 'webden başladı araçsız'); await s.press('#metin', 'Enter');
   await kosul(async () => (await api(s, '/sohbet/s/' + sc.id)).durum === 'hazir' && (await api(s, '/sohbet/s/' + sc.id)).mesajlar.length > 2);
-  await Promise.all([s.waitForURL(/\/k\?ad=/), s.click('#screen')]);
+  await s.click('#screen');
+  if (!await kosul(async () => /\/k\?ad=/.test(s.url()), 15000)) throw new Error('screen açılmadı: ' + s.url() + ' ' + await s.textContent('#sohbet-hata') + ' ' + await s.evaluate(() => [document.getElementById('screen').disabled, document.getElementById('screen').hidden, document.getElementById('s-durum').textContent].join(',')));
   const ekran = new URL(s.url()).searchParams.get('ad');
   try {
     await bekle(2500);
@@ -355,7 +382,7 @@ try {
     && (await s.locator('#istem-oneri .i-ad').allTextContents()).join() === '/deploy'));
   await s.screenshot({ path: `${CIKTI}/sohbet-istem.png` });
   await s.press('#metin', 'Enter');
-  kontrol('Enter istemi yazar, göndermez', (await s.inputValue('#metin')) === 'Deploy durumunu kontrol et' && await s.locator('#istem-oneri').isHidden());
+  kontrol('Enter istemi kutuya koyar, göndermez', (await s.inputValue('#metin')) === 'Deploy durumunu kontrol et' && await s.locator('#istem-oneri').isHidden());
   await s.fill('#metin', 'araçsız yankı\n```python\ndef selam(ad):\n    return "merhaba " + ad  # yorum\n```');
   await s.click('#gonder');
   kontrol('kod bloğu renkli', await kosul(async () => (await s.locator('.m-claude pre .k-a').count()) > 0 && (await s.locator('.m-claude pre .k-y').count()) > 0));
@@ -417,13 +444,162 @@ try {
   await acik.close();
 
   // mobil: liste → konuşma → geri
+  // plan modu, bağlam göstergesi, turu geri al
+  const pdizin = fs.mkdtempSync('/tmp/wk-e2e-plan-');
+  const pdosya = pdizin + '/not.txt';
+  fs.writeFileSync(pdosya, 'birinci\nikinci\n');
+  const ps = (await api(s, '/sohbet/yeni', { ad: 'E2E plan', dizin: pdizin })).sohbet;
+  await s.goto(TABAN + '/sohbet#' + ps.id); await s.reload();
+  await kosul(async () => (await s.textContent('#s-ad')) === 'E2E plan');
+  kontrol('plan şeridi başta kapalı', await s.locator('#plan-serit').isHidden());
+  await s.selectOption('#mod-sec', 'plan');
+  kontrol('Plan seçilince şerit görünüyor', await kosul(async () => !(await s.locator('#plan-serit').isHidden())));
+  await s.fill('#metin', 'araçsız argümanlar'); await s.click('#gonder');
+  kontrol('plan modunda ajan izin=plan ile çalıştı', await kosul(async () => (await s.locator('.m-claude', { hasText: 'izin=plan' }).count()) === 1, 10000));
+  kontrol('yanıt bitince "Planı uygula"', await kosul(async () => !(await s.locator('#plan-uygula').isHidden()), 10000));
+  kontrol('bağlam göstergesi %16', await kosul(async () => (await s.textContent('#baglam-yazi')) === '%16'));
+  await s.click('#baglam');
+  kontrol('bağlam ayrıntısı: token, limit, maliyet', await kosul(async () => {
+    const t = await s.textContent('#baglam-ayrinti'); return t.includes('32K / 200K') && t.includes('5 saatlik limit') && t.includes('%42') && t.includes('$'); }));
+  await s.screenshot({ path: `${CIKTI}/sohbet-plan.png` });
+  await s.click('#s-ad');
+  kontrol('dışarı tıklayınca ayrıntı kapanıyor', await kosul(async () => await s.locator('#baglam-ayrinti').isHidden()));
+  await s.click('#plan-uygula');
+  kontrol('Planı uygula: mod kalktı, onay ajana gitti', await kosul(async () => (await s.locator('#plan-serit').isHidden())
+    && (await s.inputValue('#mod-sec')) === '' && (await s.locator('.m-kullanici', { hasText: 'Planı onaylıyorum' }).count()) === 1, 10000));
+  await kosul(async () => (await api(s, `/sohbet/s/${ps.id}`)).durum !== 'calisiyor', 10000);
+  await s.fill('#metin', `araçsız dosya düzenle: ${pdosya}`); await s.click('#gonder');
+  const gb = s.locator('.m-degisiklik .dg-islem button');
+  await kosul(async () => await gb.count() > 0);
+  const ab = s.locator('.adim-bas').last();
+  kontrol('araç adımları kapalı tek satırda', (await ab.getAttribute('aria-expanded')) === 'false' && (await ab.textContent()).includes('3 adım')
+    && (await s.locator('.m-arac.toplu:visible').count()) === 0, await ab.textContent());
+  await s.screenshot({ path: `${CIKTI}/adim-kapali.png` });
+  await ab.click();
+  kontrol('okla açılıyor', (await ab.getAttribute('aria-expanded')) === 'true' && (await s.locator('.adim-bas + .m-arac:visible').count()) >= 1);
+  await s.screenshot({ path: `${CIKTI}/adim-acik.png` });
+  await ab.click();
+  kontrol('yeniden kapanıyor', (await ab.getAttribute('aria-expanded')) === 'false');
+  kontrol('değişiklik kartında "Bu turu geri al"', await kosul(async () => await gb.count() === 1 && await gb.isVisible(), 10000));
+  await kosul(async () => (await api(s, `/sohbet/s/${ps.id}`)).durum !== 'calisiyor', 10000);
+  await s.screenshot({ path: `${CIKTI}/sohbet-geri-al.png` });
+  await gb.click();
+  kontrol('ilk tık onay sorar, kart açılmaz', (await gb.textContent()) === 'Dosyalar eski hâline dönsün mü?'
+    && !(await s.locator('.m-degisiklik').last().evaluate(d => d.open)));
+  await gb.click();
+  kontrol('tur geri alındı: dosyalar eski hâlinde', await kosul(async () => (await s.locator('.dg-islem .geri-alindi').count()) === 1
+    && fs.readFileSync(pdosya, 'utf8') === 'birinci\nikinci\n' && !fs.existsSync(pdosya + '.yeni')));
+  kontrol('sohbete geri alma notu düştü', (await s.locator('.m-sistem', { hasText: 'Tur geri alındı' }).count()) === 1);
+  await s.reload();
+  kontrol('yenileyince "Bu tur geri alındı" kalıyor', await kosul(async () => (await s.locator('.dg-islem .geri-alindi').count()) === 1));
+  await api(s, `/sohbet/s/${ps.id}/sil`, {});
+  fs.rmSync(pdizin, { recursive: true, force: true });
+
+  // kabuk: etkin sayfa, Ctrl+K paleti, kenar çubuğunu daraltma
+  await s.goto(TABAN + '/sohbet');
+  await s.waitForSelector('.soh');
+  kontrol('kenar çubuğunda Sohbet etkin', (await s.getAttribute('header.ust nav a[href$="/sohbet"]', 'aria-current')) === 'page');
+  await s.keyboard.press('Control+k');
+  kontrol('Ctrl+K paleti açıyor', await kosul(async () => await s.locator('dialog.komut[open]').count() === 1));
+  kontrol('palette sohbetler listeleniyor', await kosul(async () => (await s.locator('.komut-grup').allTextContents()).includes('Sohbetler')));
+  await s.screenshot({ path: `${CIKTI}/kabuk-palet.png` });
+  await s.keyboard.type('pano');
+  kontrol('aramada önce Pano', await kosul(async () => (await s.textContent('.komut-oge[aria-selected=true] .komut-ad')) === 'Pano'));
+  await Promise.all([s.waitForURL(/\/pano$/), s.keyboard.press('Enter')]);
+  kontrol('Enter sayfaya gidiyor', (await s.getAttribute('header.ust nav a[href$="/pano"]', 'aria-current')) === 'page');
+  await s.keyboard.press('Control+k');
+  await s.waitForSelector('dialog.komut[open]');
+  await s.keyboard.type('yeni sohbet');
+  await Promise.all([s.waitForURL(/\/sohbet$/), s.keyboard.press('Enter')]);
+  kontrol('paletten Yeni sohbet karşılamayı açıyor', await kosul(async () => await s.evaluate(() => document.activeElement.id === 'metin' && document.querySelector('#sayfa').classList.contains('ilk'))));
+  await s.screenshot({ path: `${CIKTI}/karsilama.png` });
+  await s.click('#ilk-secenek');
+  await s.fill('#yeni-form input[name=dizin]', '/tmp');
+  await s.screenshot({ path: `${CIKTI}/karsilama-secenek.png` });
+  await s.selectOption('#efor-sec', 'high');
+  await s.setInputFiles('#gorsel-sec', { name: 'ilk-not.txt', mimeType: 'text/plain', buffer: Buffer.from('deneme') });
+  kontrol('karşılamada dosya eklenir', await kosul(async () => (await s.textContent('#ekler')).includes('ilk-not')));
+  await s.fill('#metin', 'doğrudan yazılan ilk mesaj');
+  await s.press('#metin', 'Enter');
+  kontrol('yazınca sohbet kendiliğinden açılıyor', await kosul(async () => (await s.textContent('#s-ad')) === 'doğrudan yazılan ilk mesaj'
+    && /#[0-9a-f]{8}$/.test(s.url()) && (await s.locator('.m-claude').allTextContents()).some(t => t.includes('Merhaba'))));
+  kontrol('seçilen dizin, efor ve dosya ilk mesajla gidiyor', (await s.textContent('#s-dizin')).includes('/tmp') && (await s.inputValue('#efor-sec')) === 'high'
+    && (await s.locator('.m-kullanici').first().innerHTML()).includes('ilk-not'));
+  await s.screenshot({ path: `${CIKTI}/karsilama-sonrasi.png` });
+  await s.click('#ara-ac');
+  await s.fill('#ara', 'doğrudan yazılan');
+  kontrol('menüdeki listede içerik araması', await kosul(async () => await s.locator('.soh mark').count() > 0));
+  await s.click('#ara-ac');
+  kontrol('arama kapanınca liste geri geliyor', await kosul(async () => await s.locator('.grup-bas').count() > 0));
+  // sol menü her sayfada Sohbet'tekiyle aynı: her ögenin yazısı, yeri, boyutu ve hesaplanmış bütün stilleri (seçili sohbet yokken)
+  await s.goto(TABAN + '/sohbet');
+  await kosul(async () => (await s.locator('.soh').count()) > 1 && (await s.locator('.soh .nokta.calisiyor').count()) === 0);
+  const menuHali = async () => { await s.mouse.move(900, 600); await bekle(500);
+    return s.evaluate(() => [...document.querySelectorAll('header.ust .marka, .sohbet-liste, .sohbet-liste *')].map(e => {
+      const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+      return [e.tagName + '.' + e.className.replace(' kabuk-liste', ''), e.children.length ? '' : e.textContent, [r.x, r.y, r.width, r.height].map(x => Math.round(x * 10) / 10).join(),
+        ...[null, '::before', '::after'].map(z => { const y = z ? getComputedStyle(e, z) : c; return [...y].filter(k => !k.startsWith('--')).map(k => k + ':' + y.getPropertyValue(k)).join(';'); })];
+    })); };
+  const asilMenu = await menuHali();
+  await s.screenshot({ path: `${CIKTI}/menu-sohbet.png` });
+  for (const yol of ['/pano', '/oturumlar', '/karsilastir', '/hafiza', '/rutinler', '/ayarlar', '/guvenlik']) {
+    await s.goto(TABAN + yol);
+    const dolu = await s.evaluate(() => document.querySelectorAll('.sohbet-liste .soh').length);      // önbellekten: ağ beklenmeden
+    const m = await menuHali(), fark = [];
+    m.forEach((x, n) => { const a = asilMenu[n] || []; x.forEach((y, b) => { if (y !== a[b]) { const A = (a[b] || '').split(';'); fark.push(x[0] + ': ' + y.split(';').filter(q => !A.includes(q)).slice(0, 4).join(' ')); } }); });
+    kontrol(`sol menü ${yol} sayfasında Sohbet'tekiyle aynı`, dolu > 1 && m.length === asilMenu.length && !fark.length, JSON.stringify([dolu, m.length, asilMenu.length, fark.length, fark.slice(0, 6)]));
+  }
+  await s.screenshot({ path: `${CIKTI}/menu-guvenlik.png` });
+  await s.goto(TABAN + '/pano');
+  await s.click('.kabuk-liste [data-gore=tarih]');
+  kontrol('öteki sayfada gruplama çalışıyor', await kosul(async () => await s.locator('.kabuk-liste .grup-bas').count() === 0 && await s.locator('.kabuk-liste .soh').count() > 1));
+  await s.click('.kabuk-liste [data-gore=gorev]');
+  const boyOnce = s.viewportSize(); await s.setViewportSize({ width: boyOnce.width, height: 520 }); await bekle(200);
+  await s.locator('.kabuk-liste .soh-liste').evaluate(e => { e.scrollTop = 90; });
+  await s.goto(TABAN + '/rutinler');
+  kontrol('kaydırma yeri sayfa değişince duruyor', await kosul(async () => (await s.locator('.kabuk-liste .soh-liste').evaluate(e => e.scrollTop)) === 90));
+  await s.setViewportSize(boyOnce);
+  await s.click('.kabuk-liste .ara-ac');
+  await s.fill('.kabuk-liste .ara-kutu input', 'doğrudan yazılan');
+  kontrol('öteki sayfada arama çalışıyor', await kosul(async () => await s.locator('.kabuk-liste .soh mark').count() > 0));
+  await s.locator('.kabuk-liste .soh').first().click();
+  kontrol('aramadan bulunan mesaja gidiliyor', await kosul(async () => await s.locator('.m-vurgu').count() > 0 || (await s.textContent('#s-ad')).includes('doğrudan')));
+  await s.goto(TABAN + '/hafiza');
+  await s.click('.kabuk-liste .soh-yeni');
+  kontrol('öteki sayfadan Yeni → karşılama', await kosul(async () => /\/sohbet$/.test(s.url()) && await s.locator('#sayfa.ilk').count() === 1));
+  await s.goto(TABAN + '/pano');
+  kontrol('öteki sayfalarda da sohbetler menüde', await kosul(async () => await s.locator('.kabuk-liste .soh').count() > 1));
+  await s.screenshot({ path: `${CIKTI}/pano-menu.png` });
+  await s.locator('.kabuk-liste .soh').first().click();
+  kontrol('menüden sohbete gidiliyor', await kosul(async () => (await s.textContent('#s-ad')).length > 0));
+  for (const en of [1100, 1300, 1330, 1530, 1440]) {
+    await s.setViewportSize({ width: en, height: 860 });
+    const r = await s.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect();
+      return { nav: b('#komut-ac2').right, ad: b('.akis-ust').left, yana: document.documentElement.scrollWidth - innerWidth, y: b('.akis-ust').height }; });
+    kontrol(`üst çubuk ${en}px: menü ve sohbet adı çakışmıyor`, r.nav <= r.ad && r.yana <= 0, JSON.stringify(r));
+  }
+  await s.screenshot({ path: `${CIKTI}/ust-1440.png` });
+  await s.setViewportSize({ width: 1200, height: 860 });
+  await s.screenshot({ path: `${CIKTI}/ust-1200.png` });
+  await s.setViewportSize({ width: 1360, height: 860 });
+  await s.click('#kenar-daralt');
+  kontrol('Daralt simge şeridine geçiyor', await kosul(async () => (await s.evaluate(() => document.querySelector('header.ust').getBoundingClientRect().width)) < 80));
+  await s.reload();
+  await s.waitForSelector('.soh', { state: 'attached' });
+  kontrol('daraltma yeniden yüklemede kalıyor', await s.evaluate(() => document.querySelector('header.ust').classList.contains('dar')));
+  await s.screenshot({ path: `${CIKTI}/kabuk-dar.png` });
+  await s.click('#kenar-daralt');
+  kontrol('Genişlet geri açıyor', await kosul(async () => (await s.evaluate(() => document.querySelector('header.ust').getBoundingClientRect().width)) > 200));
+
   const mobil = await tarayici.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true,
     hasTouch: true, colorScheme: 'dark' });
   const m = await mobil.newPage();
   await girisYap(m);
   await m.goto(TABAN + '/sohbet');
+  kontrol('mobilde doğrudan yazma ekranıyla açılıyor', await kosul(async () => (await m.locator('.ilk-baslik').isVisible()) && (await m.locator('#metin').isVisible())));
+  await m.click('#geri');
   await m.waitForSelector('.soh');
-  kontrol('mobilde önce liste', await m.locator('.sohbet-akis').isHidden());
+  kontrol('mobilde geri ile liste', await m.locator('.sohbet-akis').isHidden());
   await m.locator('.soh').first().click();
   kontrol('mobilde konuşma tam ekran', await kosul(async () => (await m.locator('.sohbet-liste').isHidden()) && !(await m.locator('#metin').isHidden())));
   const olcu = await m.evaluate(() => ({ yana: document.documentElement.scrollWidth - innerWidth,
@@ -440,6 +616,12 @@ try {
   kontrol('mobilde başlıkta Sil/Screen yok', (await m.locator('.akis-ust #sil').isHidden()) && (await m.locator('.akis-ust #screen').isHidden()));
   await m.click('#geri');
   kontrol('geri ile listeye dönüş', await kosul(async () => !(await m.locator('.sohbet-liste').isHidden())));
+  await m.click('#yeni-ac');
+  kontrol('mobilde Yeni karşılamayı açıyor', await kosul(async () => (await m.locator('.ilk-baslik').isVisible()) && (await m.locator('#metin').isVisible())));
+  await m.screenshot({ path: `${CIKTI}/karsilama-mobil.png` });
+  await m.fill('#metin', 'telefondan yeni sohbet');
+  await m.click('#gonder');
+  kontrol('mobilde yazınca sohbet açılıyor', await kosul(async () => (await m.textContent('#s-ad')) === 'telefondan yeni sohbet'));
   await mobil.close();
 
   kontrol('Sohbet sayfasında JS/CSP hatası yok', hatalar.length === 0, hatalar.slice(0, 3).join(' | '));

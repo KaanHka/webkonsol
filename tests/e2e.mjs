@@ -47,7 +47,8 @@ async function girisYap(sayfa) {
   await sayfa.fill('input[name=k]', 'yonetici');
   await sayfa.fill('input[name=s]', SIFRE);
   await sayfa.fill('input[name=kod]', totp());
-  await Promise.all([sayfa.waitForURL(TABAN + '/'), sayfa.click('button[type=submit]')]);
+  await Promise.all([sayfa.waitForURL(TABAN + '/sohbet'), sayfa.click('button[type=submit]')]);
+  await sayfa.goto(TABAN + '/oturumlar');
 }
 async function terminalMetni(cerceve) {
   return cerceve.evaluate(() => {
@@ -179,14 +180,14 @@ try {
 
   // 6b) Webkonsol'dan oturum aç / kapat (ikinci tıkla onay)
   const yeniAd = 'konsol-yeni-' + Date.now().toString(36);
-  await sayfa.goto(TABAN + '/');
+  await sayfa.goto(TABAN + '/oturumlar');
   await sayfa.click('#yeni-ac');
   await sayfa.fill('#yeni-form input[name=ad]', yeniAd);
   await sayfa.fill('#yeni-form input[name=dizin]', '/tmp');
   await Promise.all([sayfa.waitForURL(/\/k\?ad=/), sayfa.click('#yeni-form button[type=submit]')]);
   const yc = await (await sayfa.waitForSelector('#terminal')).contentFrame();
   kontrol('formdan açılan oturumun terminali açıldı', await kosul(async () => /[#$] *$/m.test(await terminalMetni(yc)), 8000));
-  await sayfa.goto(TABAN + '/');
+  await sayfa.goto(TABAN + '/oturumlar');
   const yeniSatir = sayfa.locator('#oturumlar tr', { hasText: yeniAd });
   kontrol('yeni oturum listede', await yeniSatir.count() === 1);
   const kapatDugme = yeniSatir.locator('td.islem button');

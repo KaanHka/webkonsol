@@ -1,5 +1,119 @@
 # Değişiklikler
 
+## v0.5.0 · 2026-12-18 · Masaüstü eşleştirme, passkey, PWA ve yeni arayüz
+
+Bu sürüm 2026-12-14 ile 2026-12-18 arasındaki değişiklikleri toplar; ayrıntılar aşağıdaki başlıklarda.
+
+- **Masaüstü cihazları:** [Mackonsol](https://github.com/KaanHka/mackonsol) (macOS) ve
+  [Winkonsol](https://github.com/KaanHka/winkonsol) (Windows) uygulaması Webkonsol'a cihaz olarak eşleşir. Uygulama kısa
+  bir kod gösterir, yönetici Webkonsol'da (2FA'lı oturumla) onaylar; sunucuda yalnız belirtecin SHA-256 özeti durur.
+  Yeni sohbette "Nerede çalışsın" alanından bilgisayar seçilince Claude Code o bilgisayarda çalışır, konuşma
+  Webkonsol'da görünür. Bağlantıyı hep uygulama açar; cihazda gelen bağlantı portu yoktur.
+- **Senkron kökleri ayarda:** cihaza kopyalanacak dosya ve klasörler `ayar.json`'daki `senk` alanından gelir
+  (göreli ad → sunucudaki yol, `~` ev dizinine açılır); `senk_gizli` listesindeki köklerin dosyaları 600 yazılır.
+  Varsayılan yalnız `~/.claude/CLAUDE.md`. `cihaz/api/senk/liste` yanıtı artık `kokler` ve `gizli` alanlarını da verir.
+- **Passkey ile giriş** ve **Güvenlik** sayfası.
+- **Ana ekran uygulaması (PWA) ve Web Push bildirimleri.**
+- **Telegram botu kaldırıldı, bildirimler PWA Web Push'a taşındı.** Rutin sonuçları, disk uyarısı ve karar/deneme
+  bekleyen kartlar artık telefona Web Push bildirimi olarak gelir.
+- **Yeni arayüz:** sol kenar çubuğu, karşılama ekranında günlük özet, çalışma paneli, dallandırma, önce/sonra görseli,
+  plan modu, turu geri al, bağlam ve kullanım göstergesi.
+- **Hafıza paneli, ajan profilleri, öğrenen beceriler, zengin önizleme, model karşılaştırma.**
+- **Sade ajan görünümü:** arayüzde ajanın adı "Ajan"; durum metinleri nötr ("Düşünüyor…", "Dosyalar inceleniyor…",
+  "Komut çalıştırılıyor…"). Karşılamada ve yanıt beklerken küçük bir ajan simgesi durumu gösterir.
+- **Hafıza dizini:** `WEBKONSOL_HAFIZA` verilmezse varsayılan artık `~/hafiza`.
+
+## 2026-12-15 · Ana ekran uygulaması ve telefon bildirimi 📱
+
+- **Ana ekrana ekle:** Webkonsol telefonda kendi simgesiyle, tarayıcı çubuğu olmadan tam ekran açılır.
+- **Bildirim (Web Push):** yanıt bitince, kart karar ya da deneme bekleyince ve disk dolunca. Ayarlar → Telefon'dan cihaz cihaz
+  açılır; iPhone'da iOS 16.4+ ve ana ekrandaki uygulama gerekir. Bakılan sohbet için gelmez. İçerik uçtan uca şifrelidir.
+- **Telegram botu kaldırıldı**; yerini telefon bildirimi aldı.
+- **Karşılama ekranı:** yazma kutusu hep altta, görevler kart biçiminde; ajan simgesi sohbet çalışırken "çalışıyor"
+  durumunu gösterir. Küçük hâli sohbette yanıt beklerken görünür.
+- Sayfalar cihazda önbelleğe alınmaz. Yalnız yönetici hesabında.
+- **Bildirimden karar:** karar bildirimi büyük düğmeli tam ekran açar; seçimden sonra 4 saniye vazgeçilebilir.
+
+## 2026-12-15 · Yeni tasarım, günlük özet, çalışma paneli, dallandırma, önce/sonra görseli 🎛️
+
+- **Yeni tasarım:** bütün sayfalar düz koyu gri, ferah ve aynı dilde; bölümler üstte, sohbetler solda. Girişten sonra doğrudan ajana yazılır.
+- **Proje rengi ve simgesi:** Ayarlar → Projeler. Yeni ya da adı değişen proje kendiliğinden renk ve simge alır.
+- **Günlük özet:** karşılama ekranında son bakışından beri bitenler, karar ve deneme bekleyenler.
+- **Nasıl denerim:** Test kartında deneme adımları ve adres; **Çalışıyor** kartı bitirir, **Sorun var** ajana iletir.
+- **Çalışma paneli:** ajanın adımları, değişen dosyalar ve test sonuçları sohbetin yanında. Varsayılan kapalı.
+- **Dallandır:** bir mesajdan ayrı sohbet açar, asıl sohbet değişmez. Uzun sohbette önce token uyarısı çıkar.
+- **Önce/sonra görseli:** arayüz değişikliğinde iki ekran görüntüsü kaydırarak karşılaştırılır; **Olmuş** ya da **Geri al**.
+  Görüntüyü `goruntu` komutu alır (playwright-core gerekir).
+
+## 2026-12-15 · Hafıza paneli, ajan profilleri, öğrenen beceriler, zengin önizleme, karşılaştırma 🧠
+
+### Hafıza
+Menüde yeni **Hafıza** sayfası: ajanın kalıcı notları (`WEBKONSOL_HAFIZA`) gruplu listede; ara, oku, düzenle,
+yeni not aç. Notlardaki iç bağlantılar panelde açılır. Sır gibi görünen satırlar (anahtar, şifre ataması, özel
+anahtar) gösterilmez, böyle bir not panelden düzenlenmez ve sır içeren kayıt reddedilir. Ajan sen düzenlerken notu
+değiştirdiyse kayıt ezilmez, uyarı çıkar. Her kayıttan önce eski hâl yedeklenir. Yalnız yönetici.
+
+### Mesajı düzenle, yeniden üret
+Mesajında **Düzenle**: metni yerinde düzelt, konuşma o noktadan yeniden başlar (sonraki mesajlar silinir).
+Son yanıtın altında **Yeniden üret**: aynı mesaj yeniden gönderilir. Dosya değişiklikleri geri alınmaz.
+
+### Ajan profilleri
+Ayarlar'da kendi ajanlarını tanımla: ad, talimat, model, efor ve izin düzeyi (tam / dosya düzenlemez / salt
+okunur). Yeni sohbet açarken profil seçilir; talimat ajanın kurallarına eklenir, izin düzeyi Claude Code'da araçları
+kapatır (`--disallowedTools`).
+
+### Öğrenen beceriler
+Ajan zor bir işi çözüp tekrar kullanılabilir bir yöntem çıkarınca "beceri olarak kaydedilsin mi?" diye sorar.
+**Kaydet** dersen yöntemi Claude Code becerisi (`~/.claude/skills/<ad>/SKILL.md`) olarak kaydeder, sonraki işlerde
+kullanır. Beceriler Hafıza sayfasında listelenir; silinen beceri yedeğe taşınır.
+
+### Zengin önizleme
+Yanıttaki ` ```mermaid ` blokları diyagram olarak, `$$…$$` ve `\(…\)` formülleri KaTeX ile çizilir. HTML ve SVG kod
+bloklarında **Önizle**: içerik betiksiz, yalıtılmış bir çerçevede görünür. Kütüphaneler (`vendor/`, MIT) kendi
+sunucundan ve yalnız gerektiğinde yüklenir; dış CDN yok.
+
+### Karşılaştır
+Sohbet listesinde **Karşılaştır**: aynı soruyu iki modele sor, yanıtları, süreyi ve maliyeti yan yana gör; devam
+sorusu ikisine birden gider. Her taraf ayrı bir sohbettir, varsayılan izin "dosya düzenlemez".
+
+Hepsi Ayarlar'dan kapatılabilir.
+
+## 2026-12-15 · Plan modu, turu geri al, bağlam göstergesi 🧭
+
+### Plan modu
+Yazma kutusunda **Mod: Uygula / Plan**. Plan'da ajan yalnız okur ve plan çıkarır; dosya değiştirmez, komut
+çalıştırmaz (Claude Code `--permission-mode plan`). Yanıt bitince şeritteki **Planı uygula** moddan çıkar ve ajana
+"uygula" der. Mod ajan çalışırken de değiştirilebilir, hemen geçerli olur.
+
+### Turu geri al
+Değişiklik kartında **Bu turu geri al**: ajanın o turda düzenlediği dosyalar eski hâline döner, turda açtığı dosyalar
+silinir. Ajan bir sonraki mesajda bunu öğrenir. Yedek, dosya düzenlenmeden hemen önce kancayla alınır.
+- Komutla (Bash) yapılan değişiklikler geri alınmaz; 5 MB'tan büyük dosyalar yedeklenmez.
+- Turdan sonra başka bir yolla değişmiş dosyaya dokunulmaz, notta "dokunulmayanlar" olarak yazılır.
+- Sohbet başına son 30 tur saklanır. Yalnız yönetici sohbetlerinde.
+
+### Bağlam ve kullanım göstergesi
+Yazma kutusunda küçük halka: sohbetin bağlamının ne kadar dolu olduğu (%). Dokununca token sayısı, hesabın kullanım
+limiti (yüzde ve sıfırlanma zamanı) ve sohbetin API fiyatıyla maliyeti. %70'te sarı, %90'da kırmızı.
+
+Üçü de Ayarlar'dan kapatılabilir.
+
+## 2026-12-14 · Passkey ile giriş 🔑
+
+Giriş sayfasında **Passkey ile giriş**: kullanıcı adı, şifre ya da kod yazmadan parmak izi, yüz tanıma ya da cihaz
+kilidiyle girilir. Şifre + Google Authenticator yedek olarak çalışmaya devam eder.
+
+- Menüde yeni **Güvenlik** sayfası: passkey ekle (o anki 2FA koduyla), ad ver, sil. Birden çok cihaz eklenebilir.
+- Her hesap (üyeler dahil) yalnız kendi passkey'lerini görür ve yönetir.
+- Kullanıcı doğrulaması (parmak izi / PIN) zorunlu; köken ve alan adı denetlenir, imza sayacı geriye giderse reddedilir.
+- Hatalı passkey denemeleri IP kilidine sayılır. `ayar.py kurulum-linki` ile sıfırlamada passkey'ler de silinir.
+
+## 2026-12-10 · Arka plan işleri yarıda kalmıyor 🛠️
+
+Claude bir işi arka plana verip (alt ajan, uzun komut) yanıtı bitirdiğinde Claude süreci artık kapanmıyor.
+Sohbete "Arka planda N iş sürüyor" notu düşer; iş bitince Claude kendiliğinden devam eder ve sonucu bildirir.
+Bu sırada yazdığın mesajlar aynı oturuma gider. Bekleme en çok 4 saat sürer (`WEBKONSOL_ARKA_PLAN_SN`).
+
 ## 2026-12-10 · Model ve efor seçimi, hazır istemler, kod kopyalama ⚡
 
 Sohbet artık bir terminal penceresinden çok, tam bir sohbet uygulaması gibi. Model değiştirmek, sık yazdığın
@@ -12,7 +126,7 @@ komutu çağırmak, kodu kopyalamak ya da bir mesajı işe çevirmek tek dokunu�
 - Yazma kutusunun altında iki küçük seçim: **Model** (Fable, Opus, Sonnet, Haiku) ve **Efor** (Düşük, Orta, Yüksek,
   Çok yüksek, En yüksek).
 - Seçim o sohbete kaydedilir, bir sonraki yanıttan geçerli olur. Her sohbet kendi modeliyle çalışabilir.
-- **Oto** seçiliyse sunucudaki Claude Code ayarı kullanılır; hangi model olduğu yanında yazar: **Oto (Opus)** gibi.
+- **Oto** seçiliyse sunucudaki Claude Code ayarı kullanılır; hangi model olduğu yanında görünür: **Oto (Opus)** gibi.
 
 ### Hazır istemler
 
@@ -94,7 +208,7 @@ kapatabiliyorsun.
 ![Ajan düşünüyor](docs/ajan-dusunuyor.png)
 
 Çalışırken yanıtın altında canlı bir gösterge var: **Ajan düşünüyor**, **Ajan yazıyor**, **Ajan çalışıyor** ya da
-**Alt ajan çalışıyor**, yanında geçen süre. Her durumun kendi rengi var. Ajan yazarken metnin sonunda yanıp sönen
+**Alt ajan çalışıyor**, yanında geçen süre. Her durumun kendi rengi var. Yanıt akarken metnin sonunda yanıp sönen
 bir imleç duruyor. Aynı durum üst çubukta da görünüyor.
 
 ### Alt ajanlar
